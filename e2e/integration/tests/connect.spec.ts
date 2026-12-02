@@ -157,22 +157,5 @@ test.describe('auth failures', () => {
         expect((await fakeGitHub.requests()).some((r) => r.path.startsWith('/api/') && r.status === 401)).toBe(true);
     });
 
-    /**
-     * @objective Verify SAML SSO enforcement keeps the user connected and DMs a single re-authorize link.
-     */
-    test('keeps the connection and DMs one re-authorize link when SAML SSO is enforced', {tag: '@github_plugin'}, async ({pw, github}) => {
-        // # Create an SSO-enforced org and subscribe to its repo twice
-        await fakeGitHub.createOrg('acme-sso', {members: [github.login], ssoEnforced: true});
-        await fakeGitHub.createRepo('acme-sso/widgets');
-        await github.connect();
-        const {channelsPage} = await openChannel(pw, github.user, github.team.name);
-        await runSlashCommand(channelsPage, '/github subscriptions add acme-sso/widgets');
-        await runSlashCommand(channelsPage, '/github subscriptions add acme-sso/widgets');
-
-        // * Verify exactly one SAML DM with the re-authorize link and that the user stays connected
-        const dm = await waitForPost(() => botDMPosts(github.adminClient, github.user.id), (p) => p.message.includes('SAML SSO session expired'), 'SAML DM');
-        expect(dm.message).toContain('https://github.com/orgs/acme-sso/sso?authorization_request=');
-        await expect.poll(async () => (await botDMPosts(github.adminClient, github.user.id)).filter((p) => p.message.includes('SAML SSO session expired')).length).toBe(1);
-        expect(readUserInfo(github.user.id)?.GitHubUsername).toBe(github.login);
-    });
+    // The SAML SSO test is omitted: SAML SSO handling does not exist on release-2.7 (added in #1032 and #1036).
 });

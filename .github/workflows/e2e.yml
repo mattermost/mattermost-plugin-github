@@ -20,10 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: min-server
-            image: mattermost/mattermost-enterprise-edition:release-12.0
-          - name: master
-            image: mattermostdevelopment/mattermost-enterprise-edition:master
+          # release-2.7 plugins bundle React without the Mattermost 12 (React 19) externals,
+          # so they only run on Mattermost 11.
+          - name: mattermost-11.11
+            image: mattermost/mattermost-enterprise-edition:11.11
     env:
       CI: true
       MM_IMAGE: ${{ matrix.image }}
@@ -81,56 +81,6 @@ jobs:
           path: e2e/integration/playwright-report
           retention-days: 14
 
-  # Non-blocking: a screenshot diff needs a person to judge whether the change is intended.
-  visual:
-    name: playwright visual
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    env:
-      CI: true
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: |
-            webapp/package-lock.json
-            e2e/integration/package-lock.json
-
-      - name: Build E2E plugin bundle
-        run: make e2e-dist
-        env:
-          MM_SERVICESETTINGS_ENABLEDEVELOPER: true
-
-      - name: Install e2e dependencies
-        working-directory: e2e/integration
-        run: npm ci
-
-      - name: Compare screenshots
-        working-directory: e2e/integration
-        run: npm run test:visual
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-visual-diffs
-          path: |
-            e2e/integration/playwright-report
-            e2e/integration/test-results
-          retention-days: 14
-
-  # Fails only on breaking drift (exit 1); additive changes are listed in the log. A failed download
-  # exits 2 and fails the run without opening an issue.
   contract-drift:
     name: fake-github contract drift
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

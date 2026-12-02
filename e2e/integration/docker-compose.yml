@@ -16,7 +16,7 @@ services:
       - /var/lib/postgresql/data
 
   mattermost:
-    image: ${MM_IMAGE:-mattermostdevelopment/mattermost-enterprise-edition:master}
+    image: ${MM_IMAGE:-mattermost/mattermost-enterprise-edition:11.11}
     # Server images are published for amd64 only; Apple Silicon runs them under emulation.
     platform: linux/amd64
     depends_on:
