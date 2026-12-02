@@ -24,7 +24,7 @@ None are required.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `MM_IMAGE` | `mattermostdevelopment/mattermost-enterprise-edition:master` | Server image |
+| `MM_IMAGE` | `mattermost/mattermost-enterprise-edition:11.11` | Server image. release-2.8 plugins cannot run on Mattermost 12 |
 | `MM_PORT` | `8069` | Host port; must match between `e2e-env-up` and `e2e` |
 | `PW_BASE_URL` | `http://127.0.0.1:${MM_PORT}` | Mattermost URL the tests use; leave unset unless the server runs elsewhere |
 | `PW_BROWSER_PORT` | `3336` | Host port of the dockerized visual browser |
@@ -77,7 +77,7 @@ Writes go through `real-github/rate_limit.ts`, which stays under GitHub's conten
 
 ## Screenshots
 
-`npm run test:visual` compares `@visual` shots in a dockerized browser against a pinned server image, in its own throwaway stack, and does not fail the PR job. Update baselines with `npm run test:visual-update-snapshots` and commit the PNGs.
+On release-2.8 the visual lane is not run in CI: its baselines are rendered on Mattermost 12, which this branch's plugin does not support. `npm run test:visual` compares `@visual` shots in a dockerized browser against a pinned server image, in its own throwaway stack, and does not fail the PR job. Update baselines with `npm run test:visual-update-snapshots` and commit the PNGs.
 
 ## Writing tests
 

@@ -48,7 +48,9 @@ export async function openCreateIssueModal(channelsPage: ChannelsPage, page: Pag
     await post.hover();
     await post.postMenu.actionsButton.click();
     await page.getByRole('menuitem', {name: 'Create GitHub Issue'}).click();
-    const modal = page.getByRole('dialog').filter({hasText: 'Create GitHub Issue'});
+    // On Mattermost 11 the modal's root wrapper also has role="dialog", so the title
+    // matches two nested dialogs. The last one in document order is the modal itself.
+    const modal = page.getByRole('dialog').filter({hasText: 'Create GitHub Issue'}).last();
     await expect(modal.getByLabel('Title for the GitHub Issue')).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
     return modal;
