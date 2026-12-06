@@ -112,6 +112,26 @@ func TestValidateFeatures(t *testing.T) {
 			args: []string{"pulls", "push", "create", `label:"ruby"`},
 			want: output{false, []string{"push", "create"}},
 		},
+		{
+			name: "all features valid with category but discussions and discussion_comments missing",
+			args: []string{"issues", `category:"Announcements"`},
+			want: output{false, []string{}},
+		},
+		{
+			name: "all features valid with category and discussions in features",
+			args: []string{"discussions", `category:"Announcements"`},
+			want: output{true, []string{}},
+		},
+		{
+			name: "all features valid with category and discussion_comments in features",
+			args: []string{"discussion_comments", `category:"Announcements"`},
+			want: output{true, []string{}},
+		},
+		{
+			name: "all features valid with label, category, issues and discussions in features",
+			args: []string{"issues", `label:"ruby"`, "discussions", `category:"Announcements"`},
+			want: output{true, []string{}},
+		},
 	}
 
 	for _, tt := range tests {

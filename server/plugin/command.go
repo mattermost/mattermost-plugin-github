@@ -90,6 +90,7 @@ func validateFeatures(features []string) (bool, []string) {
 	valid := true
 	invalidFeatures := []string{}
 	hasLabel := false
+	hasCategory := false
 	for _, f := range features {
 		if _, ok := validFeatures[f]; ok {
 			continue
@@ -98,8 +99,16 @@ func validateFeatures(features []string) (bool, []string) {
 			hasLabel = true
 			continue
 		}
+		if strings.HasPrefix(f, "category") {
+			hasCategory = true
+			continue
+		}
 		invalidFeatures = append(invalidFeatures, f)
 		valid = false
+	}
+	if valid && hasCategory {
+		// must have "discussions" or "discussion_comments" in features when using a category
+		valid = slices.Contains(features, featureDiscussions) || slices.Contains(features, featureDiscussionComments)
 	}
 	if valid && hasLabel {
 		// must have "pulls" or "issues" in features when using a label
@@ -546,7 +555,7 @@ func (p *Plugin) handleSubscribesAdd(_ *plugin.Context, args *model.CommandArgs,
 		if !ok {
 			msg := fmt.Sprintf("Invalid feature(s) provided: %s", strings.Join(ifs, ","))
 			if len(ifs) == 0 {
-				msg = "Feature list must have \"pulls\", \"issues\" or \"issue_creations\" when using a label."
+				msg = "Feature list must have \"pulls\", \"issues\" or \"issue_creations\" when using a label, and \"discussions\" or \"discussion_comments\" when using a category."
 			}
 			return msg
 		}
@@ -1182,7 +1191,7 @@ func getAutocompleteData(config *Configuration) *model.AutocompleteData {
 
 	subscriptionsAdd := model.NewAutocompleteData("add", "[owner/repo] [features] [flags]", "Subscribe the current channel to receive notifications about opened pull requests and issues for an organization or repository. [features] and [flags] are optional arguments")
 	subscriptionsAdd.AddTextArgument("Owner/repo to subscribe to", "[owner/repo]", "")
-	subscriptionsAdd.AddNamedTextArgument("features", "Comma-delimited list of one or more of: issues, pulls, pulls_merged, pulls_created, pushes, creates, deletes, issue_creations, issue_comments, pull_reviews, releases, workflow_success, workflow_failure, workflow_run_failure, workflow_run_success, discussions, discussion_comments, label:\"<labelname>\". Defaults to pulls,issues,creates,deletes", "", `/[^,-\s]+(,[^,-\s]+)*/`, false)
+	subscriptionsAdd.AddNamedTextArgument("features", "Comma-delimited list of one or more of: issues, pulls, pulls_merged, pulls_created, pushes, creates, deletes, issue_creations, issue_comments, pull_reviews, releases, workflow_success, workflow_failure, workflow_run_failure, workflow_run_success, discussions, discussion_comments, label:\"<labelname>\", category:\"<categoryname>\". Defaults to pulls,issues,creates,deletes", "", `/[^,-\s]+(,[^,-\s]+)*/`, false)
 
 	if config.GitHubOrg != "" {
 		subscriptionsAdd.AddNamedStaticListArgument("exclude-org-member", "Events triggered by organization members will not be delivered (the organization config should be set, otherwise this flag has not effect)", false, []model.AutocompleteListItem{
