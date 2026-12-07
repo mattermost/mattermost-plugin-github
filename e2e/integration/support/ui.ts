@@ -20,7 +20,9 @@ export async function runSlashCommand(channelsPage: ChannelsPage, command: strin
 
     // Enter would pick the highlighted slash-command autocomplete suggestion instead of sending.
     await postCreate.sendMessageButton.click();
-    await expect(postCreate.input).toHaveValue('');
+
+    // toHaveValue only works on the older textarea composer, not the rich-text editor in newer servers.
+    await expect(postCreate.input).toBeEmpty();
 }
 
 export function sidebarButton(page: Page, icon: 'fa-compress' | 'fa-code-fork' | 'fa-list-ol' | 'fa-envelope') {
