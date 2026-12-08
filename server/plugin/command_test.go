@@ -112,6 +112,31 @@ func TestValidateFeatures(t *testing.T) {
 			args: []string{"pulls", "push", "create", `label:"ruby"`},
 			want: output{false, []string{"push", "create"}},
 		},
+		{
+			name: "label without quotes is invalid",
+			args: []string{"issues", "label:ruby"},
+			want: output{false, []string{"label:ruby"}},
+		},
+		{
+			name: "label with only an opening quote is invalid",
+			args: []string{"pulls", `label:"ruby`},
+			want: output{false, []string{`label:"ruby`}},
+		},
+		{
+			name: "empty label is invalid",
+			args: []string{"pulls", `label:""`},
+			want: output{false, []string{`label:""`}},
+		},
+		{
+			name: "label without a colon is invalid",
+			args: []string{"issues", `label"ruby"`},
+			want: output{false, []string{`label"ruby"`}},
+		},
+		{
+			name: "label with spaces in quotes is valid",
+			args: []string{"issues", `label:"good first issue"`},
+			want: output{true, []string{}},
+		},
 	}
 
 	for _, tt := range tests {
