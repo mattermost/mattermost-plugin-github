@@ -826,7 +826,7 @@ func (p *Plugin) handleSettings(_ *plugin.Context, _ *model.CommandArgs, paramet
 		}
 	}
 
-	err := p.storeGitHubUserInfo(userInfo, p.getConfiguration().EncryptionKey)
+	err := p.updateGitHubUserPreferences(userInfo, func(current *GitHubUserInfo) { current.Settings = userInfo.Settings })
 	if err != nil {
 		p.client.Log.Warn("Failed to store github user info", "error", err.Error())
 		return "Failed to store settings"

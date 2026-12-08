@@ -502,12 +502,10 @@ func TestExtractSSOAuthorizeURL(t *testing.T) {
 
 func connectedGitHubUserInfo(t *testing.T) *GitHubUserInfo {
 	t.Helper()
-	encryptedToken, err := encrypt([]byte(testNewKey), MockAccessToken)
-	require.NoError(t, err)
 	return &GitHubUserInfo{
 		UserID:         "user1",
 		GitHubUsername: "ghuser1",
-		Token:          &oauth2.Token{AccessToken: encryptedToken},
+		Token:          &oauth2.Token{AccessToken: MockAccessToken},
 		Settings:       &UserSettings{},
 	}
 }
@@ -515,13 +513,17 @@ func connectedGitHubUserInfo(t *testing.T) *GitHubUserInfo {
 func expectRevokedTokenNotification(api *plugintest.API, mockKvStore *mocks.MockKvStore, userInfo *GitHubUserInfo) {
 	mockKvStore.EXPECT().Get(userInfo.UserID+githubTokenKey, gomock.Any()).DoAndReturn(
 		func(_ string, out any) error {
-			userInfoBytes, err := json.Marshal(userInfo)
+			stored, err := encryptGitHubUserInfo(userInfo, testNewKey)
+			if err != nil {
+				return err
+			}
+			userInfoBytes, err := json.Marshal(stored)
 			if err != nil {
 				return err
 			}
 			return json.Unmarshal(userInfoBytes, out)
 		},
-	)
+	).Times(2)
 	mockKvStore.EXPECT().Delete(userInfo.UserID + githubTokenKey).Return(nil)
 	mockKvStore.EXPECT().Delete(userInfo.GitHubUsername + githubUsernameKey).Return(nil)
 	mockKvStore.EXPECT().Delete(userInfo.UserID + githubPrivateRepoKey).Return(nil)

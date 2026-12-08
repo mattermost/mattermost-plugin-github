@@ -653,7 +653,7 @@ func (p *Plugin) getConnected(c *Context, w http.ResponseWriter, r *http.Request
 					c.Log.WithError(err).Warnf("Failed to create GitHub todo message")
 				}
 				info.LastToDoPostAt = now
-				if err := p.storeGitHubUserInfo(info, p.getConfiguration().EncryptionKey); err != nil {
+				if err := p.updateGitHubUserPreferences(info, func(current *GitHubUserInfo) { current.LastToDoPostAt = now }); err != nil {
 					c.Log.WithError(err).Warnf("Failed to store github info for new user")
 				}
 			}
@@ -1196,7 +1196,7 @@ func (p *Plugin) updateSettings(c *UserContext, w http.ResponseWriter, r *http.R
 	info := c.GHInfo
 	info.Settings = settings
 
-	if err := p.storeGitHubUserInfo(info, p.getConfiguration().EncryptionKey); err != nil {
+	if err := p.updateGitHubUserPreferences(info, func(current *GitHubUserInfo) { current.Settings = settings }); err != nil {
 		c.Log.WithError(err).Errorf("Failed to store GitHub user info")
 		p.writeAPIError(w, &APIErrorResponse{Message: "error occurred while updating settings", StatusCode: http.StatusInternalServerError})
 		return
