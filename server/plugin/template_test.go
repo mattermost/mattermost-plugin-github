@@ -13,38 +13,38 @@ import (
 )
 
 var repo = github.Repository{
-	FullName:        sToP("mattermost-plugin-github"),
-	StargazersCount: iToP(1),
-	HTMLURL:         sToP("https://github.com/mattermost/mattermost-plugin-github"),
+	FullName:        new("mattermost-plugin-github"),
+	StargazersCount: new(1),
+	HTMLURL:         new("https://github.com/mattermost/mattermost-plugin-github"),
 }
 
 var pushEventRepository = github.PushEventRepository{
-	FullName: sToP("mattermost-plugin-github"),
-	HTMLURL:  sToP("https://github.com/mattermost/mattermost-plugin-github"),
+	FullName: new("mattermost-plugin-github"),
+	HTMLURL:  new("https://github.com/mattermost/mattermost-plugin-github"),
 }
 
 var singleLabel = []*github.Label{
 	{
-		Name: sToP("Help Wanted"),
+		Name: new("Help Wanted"),
 	},
 }
 
 var labels = []*github.Label{
 	{
-		Name: sToP("Help Wanted"),
+		Name: new("Help Wanted"),
 	},
 	{
-		Name: sToP("Tech/Go"),
+		Name: new("Tech/Go"),
 	},
 }
 
 var pullRequest = github.PullRequest{
-	Number:    iToP(42),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
-	Title:     sToP("Leverage git-get-head"),
+	Number:    new(42),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
+	Title:     new("Leverage git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body: sToP(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
+	Body: new(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
 <!-- Please make sure you have done the following :
 - Added tests
 - Removed console logs
@@ -52,12 +52,12 @@ var pullRequest = github.PullRequest{
 }
 
 var pullRequestWithMentions = github.PullRequest{
-	Number:    iToP(42),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
-	Title:     sToP("Leverage git-get-head"),
+	Number:    new(42),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
+	Title:     new("Leverage git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body: sToP(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
+	Body: new(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
 ` + gitHubMentions + `
 <!-- Please make sure you have done the following :
 - Added tests
@@ -66,12 +66,12 @@ var pullRequestWithMentions = github.PullRequest{
 }
 
 var pullRequestWithLabelAndAssignee = github.PullRequest{
-	Number:    iToP(42),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
-	Title:     sToP("Leverage git-get-head"),
+	Number:    new(42),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
+	Title:     new("Leverage git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body: sToP(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
+	Body: new(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
 <!-- Please make sure you have done the following :
 - Added tests
 - Removed console logs
@@ -81,12 +81,12 @@ var pullRequestWithLabelAndAssignee = github.PullRequest{
 }
 
 var pullRequestWithMultipleLabelsAndAssignees = github.PullRequest{
-	Number:    iToP(42),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
-	Title:     sToP("Leverage git-get-head"),
+	Number:    new(42),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
+	Title:     new("Leverage git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body: sToP(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
+	Body: new(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
 <!-- Please make sure you have done the following :
 - Added tests
 - Removed console logs
@@ -96,64 +96,64 @@ var pullRequestWithMultipleLabelsAndAssignees = github.PullRequest{
 }
 
 var mergedPullRequest = github.PullRequest{
-	Number:    iToP(42),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
-	Title:     sToP("Leverage git-get-head"),
+	Number:    new(42),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/pull/42"),
+	Title:     new("Leverage git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body: sToP(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
+	Body: new(`<!-- Thank you for opening this pull request-->git-get-head gets the non-sent upstream heads inside the stashed non-cleaned applied areas, and after pruning bases to many archives, you can initialize the origin of the bases.
 <!-- Please make sure you have done the following :
 - Added tests
 - Removed console logs
 -->`),
-	Merged: bToP(true),
+	Merged: new(true),
 }
 
 var issue = github.Issue{
-	Number:    iToP(1),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
-	Title:     sToP("Implement git-get-head"),
+	Number:    new(1),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
+	Title:     new("Implement git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body:      sToP(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support`),
+	Body:      new(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support`),
 }
 
 var issueWithMentions = github.Issue{
-	Number:    iToP(1),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
-	Title:     sToP("Implement git-get-head"),
+	Number:    new(1),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
+	Title:     new("Implement git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body: sToP(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support
+	Body: new(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support
 ` + gitHubMentions),
 }
 
 var issueWithLabelAndAssignee = github.Issue{
-	Number:    iToP(1),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
-	Title:     sToP("Implement git-get-head"),
+	Number:    new(1),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
+	Title:     new("Implement git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body:      sToP(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support`),
+	Body:      new(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support`),
 	Labels:    singleLabel,
 	Assignee:  &user,
 	Assignees: []*github.User{&user},
 }
 
 var issueWithMultipleLabelsAndAssignee = github.Issue{
-	Number:    iToP(1),
-	HTMLURL:   sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
-	Title:     sToP("Implement git-get-head"),
+	Number:    new(1),
+	HTMLURL:   new("https://github.com/mattermost/mattermost-plugin-github/issues/1"),
+	Title:     new("Implement git-get-head"),
 	CreatedAt: tToP(time.Date(2019, 0o4, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
 	UpdatedAt: tToP(time.Date(2019, 0o5, 0o1, 0o2, 0o3, 0o4, 0, time.UTC)),
-	Body:      sToP(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support`),
+	Body:      new(`<!-- Thank you for opening this issue-->git-get-head sounds like a great feature we should support`),
 	Labels:    labels,
 	Assignees: []*github.User{&user, &user},
 }
 
 var user = github.User{
-	Login:   sToP("panda"),
-	HTMLURL: sToP("https://github.com/panda"),
+	Login:   new("panda"),
+	HTMLURL: new("https://github.com/panda"),
 }
 
 // A map of known associations between GitHub users and Mattermost users
@@ -423,7 +423,7 @@ func TestPullRequestLabelledTemplate(t *testing.T) {
 		Repo:        &repo,
 		PullRequest: &pullRequest,
 		Label: &github.Label{
-			Name: sToP("label-name"),
+			Name: new("label-name"),
 		},
 		Sender: &user,
 	})
@@ -609,7 +609,7 @@ func TestIssueLabelledTemplate(t *testing.T) {
 				Repo:  &repo,
 				Issue: &issue,
 				Label: &github.Label{
-					Name: sToP("label-name"),
+					Name: new("label-name"),
 				},
 				Sender: &user,
 			},
@@ -629,7 +629,7 @@ func TestIssueLabelledTemplate(t *testing.T) {
 				Repo:  &repo,
 				Issue: &issue,
 				Label: &github.Label{
-					Name: sToP("label-name"),
+					Name: new("label-name"),
 				},
 				Sender: &user,
 			},
@@ -652,19 +652,19 @@ func TestPushedCommitsTemplate(t *testing.T) {
 		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
-			Forced: bToP(false),
+			Forced: new(false),
 			Commits: []*github.HeadCommit{
 				{
-					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Leverage git-get-head"),
+					ID:      new("a10867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Leverage git-get-head"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 			},
-			Compare: sToP("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
-			Ref:     sToP("refs/heads/branch"),
+			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
+			Ref:     new("refs/heads/branch"),
 		})
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
@@ -679,19 +679,19 @@ func TestPushedCommitsTemplate(t *testing.T) {
 		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
-			Forced: bToP(true),
+			Forced: new(true),
 			Commits: []*github.HeadCommit{
 				{
-					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Leverage git-get-head"),
+					ID:      new("a10867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Leverage git-get-head"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 			},
-			Compare: sToP("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
-			Ref:     sToP("refs/heads/branch"),
+			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
+			Ref:     new("refs/heads/branch"),
 		})
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
@@ -707,27 +707,27 @@ func TestPushedCommitsTemplate(t *testing.T) {
 		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
-			Forced: bToP(false),
+			Forced: new(false),
 			Commits: []*github.HeadCommit{
 				{
-					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Leverage git-get-head"),
+					ID:      new("a10867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Leverage git-get-head"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 				{
-					ID:      sToP("a20867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Merge master"),
+					ID:      new("a20867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Merge master"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 			},
-			Compare: sToP("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
-			Ref:     sToP("refs/heads/branch"),
+			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
+			Ref:     new("refs/heads/branch"),
 		})
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
@@ -744,35 +744,35 @@ func TestPushedCommitsTemplate(t *testing.T) {
 		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
-			Forced: bToP(false),
+			Forced: new(false),
 			Commits: []*github.HeadCommit{
 				{
-					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Leverage git-get-head"),
+					ID:      new("a10867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Leverage git-get-head"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 				{
-					ID:      sToP("a20867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Merge master"),
+					ID:      new("a20867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Merge master"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 				{
-					ID:      sToP("a30867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a30867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Fix build"),
+					ID:      new("a30867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a30867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Fix build"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 				},
 			},
-			Compare: sToP("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
-			Ref:     sToP("refs/heads/branch"),
+			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
+			Ref:     new("refs/heads/branch"),
 		})
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
@@ -792,22 +792,22 @@ func TestPushedCommitsTemplate(t *testing.T) {
 		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
-			Forced: bToP(false),
+			Forced: new(false),
 			Commits: []*github.HeadCommit{
 				{
-					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
-					URL:     sToP("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
-					Message: sToP("Leverage git-get-head"),
+					ID:      new("a10867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Leverage git-get-head"),
 					Committer: &github.CommitAuthor{
-						Name: sToP("panda"),
+						Name: new("panda"),
 					},
 					Author: &github.CommitAuthor{
-						Name: sToP("lion"),
+						Name: new("lion"),
 					},
 				},
 			},
-			Compare: sToP("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
-			Ref:     sToP("refs/heads/branch"),
+			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
+			Ref:     new("refs/heads/branch"),
 		})
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
@@ -821,8 +821,8 @@ func TestCreateMessageTemplate(t *testing.T) {
 
 	actual, err := renderTemplate("newCreateMessage", &github.CreateEvent{
 		Repo:    &repo,
-		Ref:     sToP("branchname"),
-		RefType: sToP("branch"),
+		Ref:     new("branchname"),
+		RefType: new("branch"),
 		Sender:  &user,
 	})
 	require.NoError(t, err)
@@ -836,8 +836,8 @@ func TestDeletedMessageTemplate(t *testing.T) {
 
 	actual, err := renderTemplate("newDeleteMessage", &github.DeleteEvent{
 		Repo:    &repo,
-		Ref:     sToP("branchname"),
-		RefType: sToP("branch"),
+		Ref:     new("branchname"),
+		RefType: new("branch"),
 		Sender:  &user,
 	})
 	require.NoError(t, err)
@@ -850,7 +850,7 @@ func TestRepoStarTemplate(t *testing.T) {
 It now has **1** stars.`
 
 	actual, err := renderTemplate("newRepoStar", &github.StarEvent{
-		Action: sToP("created"),
+		Action: new("created"),
 		Repo:   &repo,
 		Sender: &user,
 	})
@@ -871,7 +871,7 @@ git-get-head sounds like a great feature we should support
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				Body: sToP("git-get-head sounds like a great feature we should support"),
+				Body: new("git-get-head sounds like a great feature we should support"),
 			},
 		})
 		require.NoError(t, err)
@@ -890,7 +890,7 @@ git-get-head sounds like a great feature we should support
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				Body: sToP("git-get-head sounds like a great feature we should support\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
+				Body: new("git-get-head sounds like a great feature we should support\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
 			},
 		})
 		require.NoError(t, err)
@@ -910,7 +910,7 @@ git-get-head sounds like a great feature we should support
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				Body: sToP("git-get-head sounds like a great feature we should support\n" + gitHubMentions),
+				Body: new("git-get-head sounds like a great feature we should support\n" + gitHubMentions),
 			},
 		})
 		require.NoError(t, err)
@@ -930,7 +930,7 @@ git-get-head sounds like a great feature we should support
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				Body: sToP("git-get-head sounds like a great feature we should support\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
+				Body: new("git-get-head sounds like a great feature we should support\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
 			},
 		})
 		require.NoError(t, err)
@@ -951,8 +951,8 @@ Excited to see git-get-head land!
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				State: sToP("approved"),
-				Body:  sToP("Excited to see git-get-head land!"),
+				State: new("approved"),
+				Body:  new("Excited to see git-get-head land!"),
 			},
 		})
 		require.NoError(t, err)
@@ -971,8 +971,8 @@ Excited to see git-get-head land!
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				State: sToP("commented"),
-				Body:  sToP("Excited to see git-get-head land!"),
+				State: new("commented"),
+				Body:  new("Excited to see git-get-head land!"),
 			},
 		})
 		require.NoError(t, err)
@@ -991,8 +991,8 @@ Excited to see git-get-head land!
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				State: sToP("changes_requested"),
-				Body:  sToP("Excited to see git-get-head land!"),
+				State: new("changes_requested"),
+				Body:  new("Excited to see git-get-head land!"),
 			},
 		})
 		require.NoError(t, err)
@@ -1012,8 +1012,8 @@ Excited to see git-get-head land!
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				State: sToP("approved"),
-				Body:  sToP("Excited to see git-get-head land!\n" + gitHubMentions),
+				State: new("approved"),
+				Body:  new("Excited to see git-get-head land!\n" + gitHubMentions),
 			},
 		})
 		require.NoError(t, err)
@@ -1033,7 +1033,7 @@ Should this be here?
 			Repo:        &repo,
 			PullRequest: &pullRequest,
 			Comment: &github.PullRequestComment{
-				Body: sToP("Should this be here?"),
+				Body: new("Should this be here?"),
 			},
 			Sender: &user,
 		})
@@ -1053,7 +1053,7 @@ Should this be here?
 			Repo:        &repo,
 			PullRequest: &pullRequest,
 			Comment: &github.PullRequestComment{
-				Body: sToP("Should this be here?\n" + gitHubMentions),
+				Body: new("Should this be here?\n" + gitHubMentions),
 			},
 			Sender: &user,
 		})
@@ -1074,8 +1074,8 @@ func TestCommentMentionNotificationTemplate(t *testing.T) {
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+				Body:    new("@cpanato, anytime?"),
 			},
 		})
 		require.NoError(t, err)
@@ -1093,8 +1093,8 @@ func TestCommentMentionNotificationTemplate(t *testing.T) {
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+				Body:    new("@cpanato, anytime?\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
 			},
 		})
 		require.NoError(t, err)
@@ -1113,8 +1113,8 @@ func TestCommentMentionNotificationTemplate(t *testing.T) {
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?\n" + gitHubMentions),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+				Body:    new("@cpanato, anytime?\n" + gitHubMentions),
 			},
 		})
 		require.NoError(t, err)
@@ -1133,8 +1133,8 @@ func TestCommentMentionNotificationTemplate(t *testing.T) {
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+				Body:    new("@cpanato, anytime?\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... notifications@github.com"),
 			},
 		})
 		require.NoError(t, err)
@@ -1154,8 +1154,8 @@ func TestCommentAuthorPullRequestNotificationTemplate(t *testing.T) {
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+				Body:    new("@cpanato, anytime?"),
 			},
 		})
 		require.NoError(t, err)
@@ -1174,8 +1174,8 @@ func TestCommentAuthorPullRequestNotificationTemplate(t *testing.T) {
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?\n" + gitHubMentions),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+				Body:    new("@cpanato, anytime?\n" + gitHubMentions),
 			},
 		})
 		require.NoError(t, err)
@@ -1194,8 +1194,8 @@ func TestCommentAuthorIssueNotificationTemplate(t *testing.T) {
 		Issue:  &issue,
 		Sender: &user,
 		Comment: &github.IssueComment{
-			HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-			Body:    sToP("@cpanato, anytime?"),
+			HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
+			Body:    new("@cpanato, anytime?"),
 		},
 	})
 	require.NoError(t, err)
@@ -1210,9 +1210,9 @@ func TestPullRequestNotification(t *testing.T) {
 
 		actual, err := renderTemplate("pullRequestNotification", &github.PullRequestEvent{
 			Repo:        &repo,
-			Action:      sToP("review_requested"),
+			Action:      new("review_requested"),
 			Sender:      &user,
-			Number:      iToP(42),
+			Number:      new(42),
 			PullRequest: &pullRequest,
 		})
 		require.NoError(t, err)
@@ -1226,9 +1226,9 @@ func TestPullRequestNotification(t *testing.T) {
 
 		actual, err := renderTemplate("pullRequestNotification", &github.PullRequestEvent{
 			Repo:        &repo,
-			Action:      sToP("closed"),
+			Action:      new("closed"),
 			Sender:      &user,
-			Number:      iToP(42),
+			Number:      new(42),
 			PullRequest: &mergedPullRequest,
 		})
 		require.NoError(t, err)
@@ -1242,9 +1242,9 @@ func TestPullRequestNotification(t *testing.T) {
 
 		actual, err := renderTemplate("pullRequestNotification", &github.PullRequestEvent{
 			Repo:        &repo,
-			Action:      sToP("closed"),
+			Action:      new("closed"),
 			Sender:      &user,
-			Number:      iToP(42),
+			Number:      new(42),
 			PullRequest: &pullRequest,
 		})
 		require.NoError(t, err)
@@ -1258,9 +1258,9 @@ func TestPullRequestNotification(t *testing.T) {
 
 		actual, err := renderTemplate("pullRequestNotification", &github.PullRequestEvent{
 			Repo:        &repo,
-			Action:      sToP("reopened"),
+			Action:      new("reopened"),
 			Sender:      &user,
-			Number:      iToP(42),
+			Number:      new(42),
 			PullRequest: &pullRequest,
 		})
 		require.NoError(t, err)
@@ -1274,9 +1274,9 @@ func TestPullRequestNotification(t *testing.T) {
 
 		actual, err := renderTemplate("pullRequestNotification", &github.PullRequestEvent{
 			Repo:        &repo,
-			Action:      sToP("assigned"),
+			Action:      new("assigned"),
 			Sender:      &user,
-			Number:      iToP(42),
+			Number:      new(42),
 			PullRequest: &pullRequest,
 		})
 		require.NoError(t, err)
@@ -1292,7 +1292,7 @@ func TestIssueNotification(t *testing.T) {
 
 		actual, err := renderTemplate("issueNotification", &github.IssuesEvent{
 			Repo:   &repo,
-			Action: sToP("closed"),
+			Action: new("closed"),
 			Sender: &user,
 			Issue:  &issue,
 		})
@@ -1307,7 +1307,7 @@ func TestIssueNotification(t *testing.T) {
 
 		actual, err := renderTemplate("issueNotification", &github.IssuesEvent{
 			Repo:   &repo,
-			Action: sToP("reopened"),
+			Action: new("reopened"),
 			Sender: &user,
 			Issue:  &issue,
 		})
@@ -1322,7 +1322,7 @@ func TestIssueNotification(t *testing.T) {
 
 		actual, err := renderTemplate("issueNotification", &github.IssuesEvent{
 			Repo:   &repo,
-			Action: sToP("assigned"),
+			Action: new("assigned"),
 			Sender: &user,
 			Issue:  &issue,
 		})
@@ -1343,9 +1343,9 @@ func TestPullRequestReviewNotification(t *testing.T) {
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
-				State:   sToP("approved"),
-				Body:    sToP("Excited to see git-get-head land!"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
+				State:   new("approved"),
+				Body:    new("Excited to see git-get-head land!"),
 			},
 		}})
 		require.NoError(t, err)
@@ -1363,9 +1363,9 @@ func TestPullRequestReviewNotification(t *testing.T) {
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
-				State:   sToP("changes_requested"),
-				Body:    sToP("Excited to see git-get-head land!"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
+				State:   new("changes_requested"),
+				Body:    new("Excited to see git-get-head land!"),
 			},
 		}})
 		require.NoError(t, err)
@@ -1383,9 +1383,9 @@ func TestPullRequestReviewNotification(t *testing.T) {
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
-				State:   sToP("commented"),
-				Body:    sToP("Excited to see git-get-head land!"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
+				State:   new("commented"),
+				Body:    new("Excited to see git-get-head land!"),
 			},
 		}})
 		require.NoError(t, err)
@@ -1403,9 +1403,9 @@ func TestPullRequestReviewNotification(t *testing.T) {
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
-				State:   sToP("approved"),
-				Body:    sToP("Excited to see git-get-head land!\n" + gitHubMentions),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
+				State:   new("approved"),
+				Body:    new("Excited to see git-get-head land!\n" + gitHubMentions),
 			},
 		}})
 		require.NoError(t, err)
@@ -1421,8 +1421,8 @@ func TestPullRequestReviewNotification(t *testing.T) {
 			PullRequest: &pullRequest,
 			Sender:      &user,
 			Review: &github.PullRequestReview{
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
-				State:   sToP("approved"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456"),
+				State:   new("approved"),
 			},
 		}})
 		require.NoError(t, err)
@@ -1441,17 +1441,17 @@ func TestPullRequestReviewNotification(t *testing.T) {
 				PullRequest: &pullRequest,
 				Sender:      &user,
 				Review: &github.PullRequestReview{
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#pullrequestreview-123456"),
-					State:   sToP("commented"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#pullrequestreview-123456"),
+					State:   new("commented"),
 				},
 			},
 			Comments: []*github.PullRequestComment{
 				{
-					Path:    sToP("server/plugin/webhook.go"),
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r1"),
+					Path:    new("server/plugin/webhook.go"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r1"),
 				},
 				{
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r2"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r2"),
 				},
 			},
 		})
@@ -1471,15 +1471,15 @@ func TestPullRequestReviewNotification(t *testing.T) {
 				PullRequest: &pullRequest,
 				Sender:      &user,
 				Review: &github.PullRequestReview{
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#pullrequestreview-123456"),
-					State:   sToP("changes_requested"),
-					Body:    sToP("Please fix these."),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#pullrequestreview-123456"),
+					State:   new("changes_requested"),
+					Body:    new("Please fix these."),
 				},
 			},
 			Comments: []*github.PullRequestComment{
 				{
-					Path:    sToP("README.md"),
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r1"),
+					Path:    new("README.md"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r1"),
 				},
 			},
 		})
@@ -1499,14 +1499,14 @@ func TestPullRequestReviewNotification(t *testing.T) {
 				PullRequest: &pullRequest,
 				Sender:      &user,
 				Review: &github.PullRequestReview{
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#pullrequestreview-123456"),
-					State:   sToP("commented"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#pullrequestreview-123456"),
+					State:   new("commented"),
 				},
 			},
 			Comments: []*github.PullRequestComment{
 				{
-					Path:    sToP("README.md"),
-					HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r1"),
+					Path:    new("README.md"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/pull/42#discussion_r1"),
 				},
 			},
 			MoreComments: true,
@@ -1524,10 +1524,10 @@ func TestReleaseNotification(t *testing.T) {
 		actual, err := renderTemplate("newReleaseEvent", &github.ReleaseEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCreated),
+			Action: new(actionCreated),
 			Release: &github.RepositoryRelease{
-				TagName: sToP("v0.0.1"),
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/releases/tag/v0.0.1"),
+				TagName: new("v0.0.1"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/releases/tag/v0.0.1"),
 			},
 		})
 		require.NoError(t, err)
@@ -1541,10 +1541,10 @@ func TestReleaseNotification(t *testing.T) {
 		actual, err := renderTemplate("newReleaseEvent", &github.ReleaseEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionDeleted),
+			Action: new(actionDeleted),
 			Release: &github.RepositoryRelease{
-				TagName: sToP("v0.0.1"),
-				HTMLURL: sToP("https://github.com/mattermost/mattermost-plugin-github/releases/tag/v0.0.1"),
+				TagName: new("v0.0.1"),
+				HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github/releases/tag/v0.0.1"),
 			},
 		})
 		require.NoError(t, err)
@@ -1601,25 +1601,25 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/1234567890
 		actual, err := renderTemplate("newWorkflowJob", &github.WorkflowJobEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCompleted),
+			Action: new(actionCompleted),
 			WorkflowJob: &github.WorkflowJob{
-				Conclusion:   sToP("failure"),
-				Name:         sToP("mock-workflow-job"),
-				HeadSHA:      sToP("1234567890"),
-				HTMLURL:      sToP("https://github.com/mattermost/mattermost-plugin-github/actions/runs/12345/job/67890"),
-				WorkflowName: sToP("mock-workflow-name"),
+				Conclusion:   new("failure"),
+				Name:         new("mock-workflow-job"),
+				HeadSHA:      new("1234567890"),
+				HTMLURL:      new("https://github.com/mattermost/mattermost-plugin-github/actions/runs/12345/job/67890"),
+				WorkflowName: new("mock-workflow-name"),
 				Steps: []*github.TaskStep{
 					{
-						Name:       sToP("mock-job-1"),
-						Conclusion: sToP("success"),
+						Name:       new("mock-job-1"),
+						Conclusion: new("success"),
 					},
 					{
-						Name:       sToP("mock-job-2"),
-						Conclusion: sToP("failure"),
+						Name:       new("mock-job-2"),
+						Conclusion: new("failure"),
 					},
 					{
-						Name:       sToP("mock-job-3"),
-						Conclusion: sToP("success"),
+						Name:       new("mock-job-3"),
+						Conclusion: new("success"),
 					},
 				},
 			},
@@ -1636,25 +1636,25 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/1234567890
 		actual, err := renderTemplate("newWorkflowJob", &github.WorkflowJobEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCompleted),
+			Action: new(actionCompleted),
 			WorkflowJob: &github.WorkflowJob{
-				Conclusion:   sToP("success"),
-				Name:         sToP("mock-workflow-job"),
-				HeadSHA:      sToP("1234567890"),
-				HTMLURL:      sToP("https://github.com/mattermost/mattermost-plugin-github/actions/runs/12345/job/67890"),
-				WorkflowName: sToP("mock-workflow-name"),
+				Conclusion:   new("success"),
+				Name:         new("mock-workflow-job"),
+				HeadSHA:      new("1234567890"),
+				HTMLURL:      new("https://github.com/mattermost/mattermost-plugin-github/actions/runs/12345/job/67890"),
+				WorkflowName: new("mock-workflow-name"),
 				Steps: []*github.TaskStep{
 					{
-						Name:       sToP("mock-job-1"),
-						Conclusion: sToP("success"),
+						Name:       new("mock-job-1"),
+						Conclusion: new("success"),
 					},
 					{
-						Name:       sToP("mock-job-2"),
-						Conclusion: sToP("success"),
+						Name:       new("mock-job-2"),
+						Conclusion: new("success"),
 					},
 					{
-						Name:       sToP("mock-job-3"),
-						Conclusion: sToP("success"),
+						Name:       new("mock-job-3"),
+						Conclusion: new("success"),
 					},
 				},
 			},
@@ -1674,16 +1674,16 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/abc1234567
 		actual, err := renderTemplate("workflowRunCompleted", &github.WorkflowRunEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCompleted),
+			Action: new(actionCompleted),
 			Workflow: &github.Workflow{
-				Name: sToP("CI Pipeline"),
+				Name: new("CI Pipeline"),
 			},
 			WorkflowRun: &github.WorkflowRun{
-				Conclusion: sToP("failure"),
-				HeadBranch: sToP("main"),
-				HeadSHA:    sToP("abc1234567"),
-				HTMLURL:    sToP("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
-				RunNumber:  iToP(42),
+				Conclusion: new("failure"),
+				HeadBranch: new("main"),
+				HeadSHA:    new("abc1234567"),
+				HTMLURL:    new("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
+				RunNumber:  new(42),
 			},
 		})
 		require.NoError(t, err)
@@ -1699,16 +1699,16 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/abc1234567
 		actual, err := renderTemplate("workflowRunCompleted", &github.WorkflowRunEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCompleted),
+			Action: new(actionCompleted),
 			Workflow: &github.Workflow{
-				Name: sToP("CI Pipeline"),
+				Name: new("CI Pipeline"),
 			},
 			WorkflowRun: &github.WorkflowRun{
-				Conclusion: sToP("success"),
-				HeadBranch: sToP("main"),
-				HeadSHA:    sToP("abc1234567"),
-				HTMLURL:    sToP("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
-				RunNumber:  iToP(42),
+				Conclusion: new("success"),
+				HeadBranch: new("main"),
+				HeadSHA:    new("abc1234567"),
+				HTMLURL:    new("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
+				RunNumber:  new(42),
 			},
 		})
 		require.NoError(t, err)
@@ -1724,16 +1724,16 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/abc1234567
 		actual, err := renderTemplate("workflowRunCompleted", &github.WorkflowRunEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCompleted),
+			Action: new(actionCompleted),
 			Workflow: &github.Workflow{
-				Name: sToP("CI Pipeline"),
+				Name: new("CI Pipeline"),
 			},
 			WorkflowRun: &github.WorkflowRun{
-				Conclusion: sToP("cancelled"),
-				HeadBranch: sToP("main"),
-				HeadSHA:    sToP("abc1234567"),
-				HTMLURL:    sToP("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
-				RunNumber:  iToP(42),
+				Conclusion: new("cancelled"),
+				HeadBranch: new("main"),
+				HeadSHA:    new("abc1234567"),
+				HTMLURL:    new("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
+				RunNumber:  new(42),
 			},
 		})
 		require.NoError(t, err)
@@ -1749,16 +1749,16 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/abc1234567
 		actual, err := renderTemplate("workflowRunCompleted", &github.WorkflowRunEvent{
 			Repo:   &repo,
 			Sender: &user,
-			Action: sToP(actionCompleted),
+			Action: new(actionCompleted),
 			Workflow: &github.Workflow{
-				Name: sToP("CI Pipeline"),
+				Name: new("CI Pipeline"),
 			},
 			WorkflowRun: &github.WorkflowRun{
-				Conclusion: sToP("timed_out"),
-				HeadBranch: sToP("main"),
-				HeadSHA:    sToP("abc1234567"),
-				HTMLURL:    sToP("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
-				RunNumber:  iToP(42),
+				Conclusion: new("timed_out"),
+				HeadBranch: new("main"),
+				HeadSHA:    new("abc1234567"),
+				HTMLURL:    new("https://github.com/mattermost/mattermost-plugin-github/actions/runs/99999"),
+				RunNumber:  new(42),
 			},
 		})
 		require.NoError(t, err)
@@ -1766,18 +1766,6 @@ Commit: https://github.com/mattermost/mattermost-plugin-github/commit/abc1234567
 	})
 }
 
-func sToP(s string) *string {
-	return &s
-}
-
-func iToP(i int) *int {
-	return &i
-}
-
 func tToP(t time.Time) *github.Timestamp {
 	return &github.Timestamp{Time: t}
-}
-
-func bToP(b bool) *bool {
-	return &b
 }

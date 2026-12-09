@@ -6,6 +6,7 @@ package plugin
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,9 +95,7 @@ func (p *Plugin) makeReplacements(msg string, replacements []replacement, ghClie
 	config := p.getConfiguration()
 
 	// iterating the slice in reverse to preserve the replacement indices.
-	for i := len(replacements) - 1; i >= 0; i-- {
-		r := replacements[i]
-
+	for _, r := range slices.Backward(replacements) {
 		ctx, cancel := context.WithTimeout(context.Background(), permalinkReqTimeout)
 		defer cancel()
 

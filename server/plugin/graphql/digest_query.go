@@ -131,7 +131,7 @@ func (c *Client) GetOpenPRsWithRequestedReviewers(ctx context.Context, org strin
 		if !orgOpenPRsQuery.Search.PageInfo.HasNextPage {
 			break
 		}
-		params["cursor"] = githubv4.NewString(orgOpenPRsQuery.Search.PageInfo.EndCursor)
+		params["cursor"] = new(orgOpenPRsQuery.Search.PageInfo.EndCursor)
 	}
 	return out, nil
 }

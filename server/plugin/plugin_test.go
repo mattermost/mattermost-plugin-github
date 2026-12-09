@@ -102,7 +102,7 @@ func TestReEncryptUserData_DecryptFailure(t *testing.T) {
 	userInfo := &GitHubUserInfo{
 		UserID:         "user1",
 		GitHubUsername: "ghuser1",
-		Token:          &oauth2.Token{AccessToken: "not-valid-base64-ciphertext!@#$"},
+		Token:          &oauth2.Token{AccessToken: "not-valid-base64-ciphertext!@#$"}, //nolint:gosec // test fixture
 		Settings:       &UserSettings{},
 	}
 	userInfoBytes, err := json.Marshal(userInfo)
