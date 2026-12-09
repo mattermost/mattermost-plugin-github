@@ -94,7 +94,7 @@ func validateFeatures(features []string) (bool, []string) {
 		if _, ok := validFeatures[f]; ok {
 			continue
 		}
-		if strings.HasPrefix(f, "label") && isValidLabelFeature(f) {
+		if isValidLabelFeature(f) {
 			hasLabel = true
 			continue
 		}
@@ -113,9 +113,7 @@ func validateFeatures(features []string) (bool, []string) {
 	return valid, invalidFeatures
 }
 
-// isValidLabelFeature reports whether a label feature has the form label:"<name>".
-// Subscription.Label reads the name between the quotes, so without them the
-// subscription is saved but never filters by the label.
+// isValidLabelFeature reports whether feature has the form label:"<name>", which Subscription.Label requires.
 func isValidLabelFeature(feature string) bool {
 	name, ok := strings.CutPrefix(feature, `label:"`)
 	if !ok {

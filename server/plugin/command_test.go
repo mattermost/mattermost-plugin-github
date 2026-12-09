@@ -1653,6 +1653,42 @@ func TestHandleSubscribe(t *testing.T) {
 	}
 }
 
+func TestHandleSubscribesAdd(t *testing.T) {
+	mockKVStore, mockAPI, _, _, _ := GetTestSetup(t)
+	p := getPluginTest(mockAPI, mockKVStore)
+	userInfo, err := GetMockGHUserInfo(p)
+	assert.NoError(t, err)
+
+	tests := []struct {
+		name       string
+		parameters []string
+		want       string
+	}{
+		{
+			name:       "label without quotes adds the quoting hint",
+			parameters: []string{"owner/repo", "--features", "issues,label:bug"},
+			want:       "Invalid feature(s) provided: label:bug\nWrap the label name in double quotes, for example `label:\"bug\"`.",
+		},
+		{
+			name:       "invalid feature that is not a label has no quoting hint",
+			parameters: []string{"owner/repo", "--features", "issues,push"},
+			want:       "Invalid feature(s) provided: push",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			args := &model.CommandArgs{
+				UserId:    "test-user-id",
+				ChannelId: "test-channel-id",
+			}
+
+			result := p.handleSubscribesAdd(nil, args, tc.parameters, userInfo)
+
+			assert.Equal(t, tc.want, result)
+		})
+	}
+}
+
 func TestHandleSubscriptions(t *testing.T) {
 	mockKVStore, mockAPI, _, _, _ := GetTestSetup(t)
 	p := getPluginTest(mockAPI, mockKVStore)
