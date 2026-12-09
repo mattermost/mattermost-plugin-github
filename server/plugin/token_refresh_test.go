@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,29 +23,68 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/mattermost/mattermost/server/public/model"
-	"github.com/mattermost/mattermost/server/public/plugin"
+	"github.com/mattermost/mattermost/server/public/plugin/plugintest"
 	"github.com/mattermost/mattermost/server/public/pluginapi"
 )
 
 // Exercise the real plugin KV service and cluster mutex against atomic storage.
 type tokenTestAPI struct {
-	plugin.API
-	mu        sync.Mutex
-	values    map[string][]byte
-	posts     int
-	failWrite bool
+	plugintest.API
+	mu           sync.Mutex
+	values       map[string][]byte
+	posts        int
+	failWrite    bool
+	failedWrites int
+	reads        int
+	lockAttempts chan struct{}
+	beforeRead   func(string)
+	beforeWrite  func(string, []byte, model.PluginKVSetOptions)
+	afterWrite   func(string, []byte) *model.AppError
+}
+
+func newTokenTestAPI(t *testing.T) *tokenTestAPI {
+	t.Helper()
+	api := &tokenTestAPI{values: map[string][]byte{}}
+	api.Test(t)
+	return api
+}
+
+func (a *tokenTestAPI) KVList(page, perPage int) ([]string, *model.AppError) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	keys := make([]string, 0, len(a.values))
+	for key := range a.values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	start := min(page*perPage, len(keys))
+	return keys[start:min(start+perPage, len(keys))], nil
 }
 
 func (a *tokenTestAPI) KVGet(key string) ([]byte, *model.AppError) {
+	if a.beforeRead != nil {
+		a.beforeRead(key)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.reads++
 	return bytes.Clone(a.values[key]), nil
 }
 
 func (a *tokenTestAPI) KVSetWithOptions(key string, value []byte, options model.PluginKVSetOptions) (bool, *model.AppError) {
+	if a.beforeWrite != nil {
+		a.beforeWrite(key, value, options)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.failWrite && strings.HasSuffix(key, githubTokenKey) {
+	if a.lockAttempts != nil && strings.HasPrefix(key, "mutex_github_token_") && value != nil {
+		select {
+		case a.lockAttempts <- struct{}{}:
+		default:
+		}
+	}
+	if (a.failWrite || a.failedWrites > 0) && strings.HasSuffix(key, githubTokenKey) {
+		a.failedWrites--
 		return false, &model.AppError{Message: "storage unavailable"}
 	}
 	if options.Atomic && !bytes.Equal(a.values[key], options.OldValue) {
@@ -54,6 +94,11 @@ func (a *tokenTestAPI) KVSetWithOptions(key string, value []byte, options model.
 		delete(a.values, key)
 	} else {
 		a.values[key] = bytes.Clone(value)
+	}
+	if a.afterWrite != nil {
+		if err := a.afterWrite(key, value); err != nil {
+			return false, err
+		}
 	}
 	return true, nil
 }
@@ -131,7 +176,7 @@ func TestTokenRefreshConcurrentClientsAndRestart(t *testing.T) {
 		writeRenewedToken(w)
 	})
 	defer srv.Close()
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, srv.URL)
 	other := newTokenTestPlugin(api, srv.URL)
 	info := tokenTestUser()
@@ -190,7 +235,7 @@ func TestTokenRefreshEarlyAndLegacyCredentials(t *testing.T) {
 				writeRenewedToken(w)
 			})
 			defer srv.Close()
-			api := &tokenTestAPI{values: map[string][]byte{}}
+			api := newTokenTestAPI(t)
 			p := newTokenTestPlugin(api, srv.URL)
 			info := tokenTestUser()
 			info.Token.Expiry = tc.expiry
@@ -231,7 +276,7 @@ func TestTokenRefreshFailureKeepsConnectionAndHidesCredentials(t *testing.T) {
 				_, _ = io.WriteString(w, tc.body)
 			})
 			defer srv.Close()
-			api := &tokenTestAPI{values: map[string][]byte{}}
+			api := newTokenTestAPI(t)
 			p := newTokenTestPlugin(api, srv.URL)
 			info := tokenTestUser()
 			require.NoError(t, p.storeGitHubUserInfo(info, testNewKey))
@@ -256,7 +301,7 @@ func TestTokenRefreshPreservesConcurrentPreferences(t *testing.T) {
 		writeRenewedToken(w)
 	})
 	defer srv.Close()
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, srv.URL)
 	info := tokenTestUser()
 	require.NoError(t, p.storeGitHubUserInfo(info, testNewKey))
@@ -279,23 +324,23 @@ func TestTokenRefreshPreservesConcurrentPreferences(t *testing.T) {
 	require.Equal(t, "newRefresh", stored.Token.RefreshToken)
 }
 
-func TestTokenRefreshStorageFailureDoesNotSendInvalidRequest(t *testing.T) {
-	srv := tokenTestServer(t, func(w http.ResponseWriter, r *http.Request) { writeRenewedToken(w) })
-	defer srv.Close()
-	api := &tokenTestAPI{values: map[string][]byte{}}
-	p := newTokenTestPlugin(api, srv.URL)
+func TestTokenRefreshStorageFailureStopsAtDeadline(t *testing.T) {
+	api := newTokenTestAPI(t)
+	p := newTokenTestPlugin(api, "https://example.invalid")
 	info := tokenTestUser()
 	require.NoError(t, p.storeGitHubUserInfo(info, testNewKey))
-	api.mu.Lock()
 	api.failWrite = true
-	api.mu.Unlock()
-	_, _, err := p.githubConnectUser(context.Background(), info).Users.Get(context.Background(), "")
+	renewed := &oauth2.Token{AccessToken: "newAccess", RefreshToken: "newRefresh", Expiry: time.Now().Add(time.Hour)}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	err := p.saveRenewedGitHubToken(ctx, info, info.Token, renewed)
 	require.ErrorContains(t, err, "unable to save renewed GitHub credentials")
+	require.ErrorContains(t, err, "storage unavailable")
 	require.False(t, isGitHubAuthFailure(err))
 }
 
 func TestTokenRefreshAuthFailureDoesNotDeleteNewCredentials(t *testing.T) {
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, "https://example.invalid")
 	old := tokenTestUser()
 	current := tokenTestUser()
@@ -316,7 +361,7 @@ func TestTokenRefreshAuthFailureDoesNotDeleteNewCredentials(t *testing.T) {
 }
 
 func TestTokenRefreshEncryptionKeyRotation(t *testing.T) {
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, "https://example.invalid")
 	info := tokenTestUser()
 	require.NoError(t, p.storeGitHubUserInfo(info, testOldKey))
@@ -333,7 +378,7 @@ func TestTokenRefreshEncryptionKeyRotation(t *testing.T) {
 }
 
 func TestTokenRefreshCancelledAndChangedConnection(t *testing.T) {
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, "https://example.invalid")
 	info := tokenTestUser()
 	require.NoError(t, p.storeGitHubUserInfo(info, testNewKey))
@@ -343,7 +388,7 @@ func TestTokenRefreshCancelledAndChangedConnection(t *testing.T) {
 	require.Error(t, err)
 	_, err = p.validGitHubToken(context.Background(), info.UserID, "differentOwner")
 	require.ErrorIs(t, err, errGitHubConnectionChanged)
-	p.disconnectGitHubAccount(info.UserID)
+	require.NoError(t, p.disconnectGitHubAccount(info.UserID))
 	_, err = p.validGitHubToken(context.Background(), info.UserID, info.GitHubUsername)
 	require.Error(t, err)
 	require.NotContains(t, fmt.Sprint(err), "oldRefresh")
@@ -360,7 +405,7 @@ func TestTokenRefreshDoesNotAuthorizeRedirectDestination(t *testing.T) {
 		http.Redirect(w, r, destination.URL, http.StatusFound)
 	}))
 	defer origin.Close()
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, origin.URL)
 	info := tokenTestUser()
 	info.Token.Expiry = time.Now().Add(time.Hour)
@@ -384,7 +429,7 @@ func TestTokenRefreshRecoversAfterOutage(t *testing.T) {
 		writeRenewedToken(w)
 	})
 	defer srv.Close()
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, srv.URL)
 	info := tokenTestUser()
 	require.NoError(t, p.storeGitHubUserInfo(info, testNewKey))
@@ -407,7 +452,7 @@ func TestTokenRefreshWithFakeGitHubEndpoint(t *testing.T) {
 	previousURL := testOAuthServerURL
 	testOAuthServerURL = srv.URL
 	t.Cleanup(func() { testOAuthServerURL = previousURL })
-	api := &tokenTestAPI{values: map[string][]byte{}}
+	api := newTokenTestAPI(t)
 	p := newTokenTestPlugin(api, "")
 	info := tokenTestUser()
 	require.NoError(t, p.storeGitHubUserInfo(info, testNewKey))

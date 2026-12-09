@@ -1475,6 +1475,9 @@ func (p *Plugin) getRepositoryListByOrg(c context.Context, ghInfo *GitHubUserInf
 			return nil
 		})
 		if cErr != nil {
+			if resp == nil {
+				return nil, http.StatusInternalServerError, cErr
+			}
 			return nil, resp.StatusCode, cErr
 		}
 
@@ -1843,14 +1846,18 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 		}
 
 		c.Log.WithError(cErr).Warnf("Failed to create issue")
+		status := http.StatusInternalServerError
+		if resp != nil {
+			status = resp.StatusCode
+		}
 		p.writeAPIError(w,
 			&APIErrorResponse{
 				ID: "",
-				Message: "failed to create issue: " + getFailReason(resp.StatusCode,
+				Message: "failed to create issue: " + getFailReason(status,
 					issue.Repo,
 					currentUser.Username,
 				),
-				StatusCode: resp.StatusCode,
+				StatusCode: status,
 			})
 		return
 	}
