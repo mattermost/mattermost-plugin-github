@@ -77,12 +77,12 @@ func getClient(ctx context.Context) (*model.Client4, error) {
 
 	client, connected := getUnixClient(socketPath)
 	if connected {
-		log.Printf("Connecting using local mode over %s", socketPath) //nolint:gosec // local CLI tool logging its own arguments
+		log.Printf("Connecting using local mode over %s", socketPath)
 		return client, nil
 	}
 
 	if os.Getenv("MM_LOCALSOCKETPATH") != "" {
-		log.Printf("No socket found at %s for local mode deployment. Attempting to authenticate with credentials.", socketPath) //nolint:gosec // local CLI tool logging its own arguments
+		log.Printf("No socket found at %s for local mode deployment. Attempting to authenticate with credentials.", socketPath)
 	}
 
 	siteURL := os.Getenv("MM_SERVICESETTINGS_SITEURL")
@@ -97,14 +97,14 @@ func getClient(ctx context.Context) (*model.Client4, error) {
 	client = model.NewAPIv4Client(siteURL)
 
 	if adminToken != "" {
-		log.Printf("Authenticating using token against %s.", siteURL) //nolint:gosec // local CLI tool logging its own arguments
+		log.Printf("Authenticating using token against %s.", siteURL)
 		client.SetToken(adminToken)
 		return client, nil
 	}
 
 	if adminUsername != "" && adminPassword != "" {
 		client := model.NewAPIv4Client(siteURL)
-		log.Printf("Authenticating as %s against %s.", adminUsername, siteURL) //nolint:gosec // local CLI tool logging its own arguments
+		log.Printf("Authenticating as %s against %s.", adminUsername, siteURL)
 		_, _, err := client.Login(ctx, adminUsername, adminPassword)
 		if err != nil {
 			return nil, fmt.Errorf("failed to login as %s: %w", adminUsername, err)
@@ -117,7 +117,7 @@ func getClient(ctx context.Context) (*model.Client4, error) {
 }
 
 func getUnixClient(socketPath string) (*model.Client4, bool) {
-	_, err := net.Dial("unix", socketPath) //nolint:gosec // socket path comes from the local CLI environment
+	_, err := net.Dial("unix", socketPath)
 	if err != nil {
 		return nil, false
 	}

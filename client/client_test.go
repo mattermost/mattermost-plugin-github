@@ -95,7 +95,7 @@ func TestGetToken(t *testing.T) {
 		}
 
 		b := new(bytes.Buffer)
-		err := json.NewEncoder(b).Encode(token) //nolint:gosec // test fixture
+		err := json.NewEncoder(b).Encode(token)
 		require.NoError(t, err)
 
 		pluginAPI := &plugintest.API{}
