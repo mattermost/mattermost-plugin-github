@@ -641,7 +641,7 @@ func TestUpdateSettings(t *testing.T) {
 				p.setConfiguration(&Configuration{
 					EncryptionKey: "dummyEncryptKey1",
 				})
-				mockKvStore.EXPECT().Set(gomock.Any(), gomock.Any()).Return(false, errors.New("store error")).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(gomock.Any(), gomock.Any()).Return(errors.New("store error")).Times(1)
 				mockLogger.EXPECT().WithError(gomock.Any()).Return(mockLoggerWith).Times(1)
 				mockLoggerWith.EXPECT().Errorf("Failed to store GitHub user info").Times(1)
 			},
@@ -654,7 +654,7 @@ func TestUpdateSettings(t *testing.T) {
 			name:        "Successful Update",
 			requestBody: `{"access_token": "mockAccessToken"}`,
 			setup: func() {
-				mockKvStore.EXPECT().Set(gomock.Any(), gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(gomock.Any(), gomock.Any()).Return(nil).Times(1)
 			},
 			expectedStatusCode: http.StatusOK,
 			assertions: func(t *testing.T, rec *httptest.ResponseRecorder) {

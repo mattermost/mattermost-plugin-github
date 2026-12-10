@@ -27,7 +27,7 @@ func TestNewClientWithURLQueriesTheGivenEndpoint(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClientWithURL(pluginapi.LogService{}, nil, oauth2.Token{AccessToken: "token"}, "octocat", "", server.URL+"/api/graphql")
+	client := NewClientWithURL(pluginapi.LogService{}, nil, oauth2.NewClient(context.Background(), oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "token"})), "octocat", "", server.URL+"/api/graphql")
 
 	var query struct {
 		Viewer struct {
@@ -50,7 +50,7 @@ func TestNewClientUsesTheEnterpriseGraphQLPath(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClient(pluginapi.LogService{}, nil, oauth2.Token{AccessToken: "token"}, "octocat", "", server.URL)
+	client := NewClient(pluginapi.LogService{}, nil, oauth2.NewClient(context.Background(), oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "token"})), "octocat", "", server.URL)
 
 	var query struct {
 		Viewer struct {
