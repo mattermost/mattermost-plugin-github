@@ -111,7 +111,7 @@ func encrypt(key []byte, text string) (string, error) {
 		return "", errors.Wrap(err, "readFull was unsuccessful, check buffer size")
 	}
 
-	cfb := cipher.NewCFBEncrypter(block, iv) //nolint:staticcheck // SA1019: changing encryption would be a breaking change
+	cfb := cipher.NewCFBEncrypter(block, iv) //nolint:staticcheck,gosec // G407 false positive (iv is filled from crypto/rand above); SA1019: changing encryption would be a breaking change
 	cfb.XORKeyStream(ciphertext[aes.BlockSize:], msg)
 	finalMsg := base64.URLEncoding.EncodeToString(ciphertext)
 	return finalMsg, nil

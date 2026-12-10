@@ -176,14 +176,14 @@ func (p *Plugin) handleMuteList(_ *model.CommandArgs, userInfo *GitHubUserInfo) 
 		return "An error occurred getting muted users. Please try again later"
 	}
 
-	var mutedUsers string
+	var mutedUsers strings.Builder
 	for _, user := range mutedUsernames {
-		mutedUsers += fmt.Sprintf("- %v\n", user)
+		fmt.Fprintf(&mutedUsers, "- %v\n", user)
 	}
-	if len(mutedUsers) == 0 {
+	if len(mutedUsers.String()) == 0 {
 		return "You have no muted users"
 	}
-	return "Your muted users:\n" + mutedUsers
+	return "Your muted users:\n" + mutedUsers.String()
 }
 
 func (p *Plugin) isValidGitHubUsername(username string, userInfo *GitHubUserInfo) (bool, error) {

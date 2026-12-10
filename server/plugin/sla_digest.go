@@ -293,7 +293,7 @@ func newTeamMemberResolver(ctx context.Context, githubClient *github.Client, log
 			return members
 		}
 		var members []string
-		opts := &github.TeamListTeamMembersOptions{ListOptions: github.ListOptions{PerPage: 100}}
+		opts := &github.TeamListTeamMembersOptions{PerPage: 100}
 		for {
 			page, resp, err := githubClient.Teams.ListTeamMembersBySlug(ctx, team.Org, team.Slug, opts)
 			if err != nil {

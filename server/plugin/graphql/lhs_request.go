@@ -143,7 +143,7 @@ func (c *Client) fetchLHSData(
 				allReviewRequestsFetched = true
 			}
 
-			params[queryParamReviewsCursor] = githubv4.NewString(q.ReviewRequests.PageInfo.EndCursor)
+			params[queryParamReviewsCursor] = new(q.ReviewRequests.PageInfo.EndCursor)
 		}
 
 		if !allAssignmentsFetched {
@@ -157,7 +157,7 @@ func (c *Client) fetchLHSData(
 				allAssignmentsFetched = true
 			}
 
-			params[queryParamAssignmentsCursor] = githubv4.NewString(q.Assignments.PageInfo.EndCursor)
+			params[queryParamAssignmentsCursor] = new(q.Assignments.PageInfo.EndCursor)
 		}
 
 		if !allOpenPRsFetched {
@@ -171,7 +171,7 @@ func (c *Client) fetchLHSData(
 				allOpenPRsFetched = true
 			}
 
-			params[queryParamOpenPRsCursor] = githubv4.NewString(q.OpenPullRequests.PageInfo.EndCursor)
+			params[queryParamOpenPRsCursor] = new(q.OpenPullRequests.PageInfo.EndCursor)
 		}
 	}
 
@@ -223,8 +223,8 @@ func newIssueFromAssignmentResponse(assignmentResp *assignmentSearchNodes) *gith
 func getGithubLabels(labels []labelNode) []*github.Label {
 	githubLabels := []*github.Label{}
 	for _, label := range labels {
-		name := (string)(label.Name)
-		color := (string)(label.Color)
+		name := string(label.Name)
+		color := string(label.Color)
 		githubLabels = append(githubLabels, &github.Label{
 			Color: &color,
 			Name:  &name,

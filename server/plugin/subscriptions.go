@@ -367,7 +367,7 @@ func (p *Plugin) StoreSubscriptions(s *Subscriptions) error {
 func (p *Plugin) GetSubscribedChannelsForRepository(repo *github.Repository) []*Subscription {
 	name := repo.GetFullName()
 	name = strings.ToLower(name)
-	org := strings.Split(name, "/")[0]
+	org, _, _ := strings.Cut(name, "/")
 	subs, err := p.GetSubscriptions()
 	if err != nil {
 		return nil
