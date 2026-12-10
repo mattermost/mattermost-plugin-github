@@ -507,7 +507,7 @@ Reviewers: {{range $i, $el := .RequestedReviewers -}} {{- if $i}}, {{end}}{{temp
 		"    	* `workflow_run_failure` - includes workflow run failures (failures, cancellations, timeouts)\n" +
 		"    	* `workflow_run_success` - includes workflow run successes\n" +
 		"    	* `releases` - includes release created and deleted\n" +
-		"    	* `label:<labelname>` - limit pull request and issue events to only this label. Must include `pulls` or `issues` in feature list when using a label.\n" +
+		"    	* `label:\"<labelname>\"` - limit pull request and issue events to only this label. Must include `pulls` or `issues` in feature list when using a label.\n" +
 		"    	* `discussions` - includes new discussions\n" +
 		"    	* `discussion_comments` - includes new discussion comments\n" +
 		"    	* Defaults to `pulls,issues,creates,deletes`\n\n" +

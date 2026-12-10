@@ -112,6 +112,31 @@ func TestValidateFeatures(t *testing.T) {
 			args: []string{"pulls", "push", "create", `label:"ruby"`},
 			want: output{false, []string{"push", "create"}},
 		},
+		{
+			name: "label without quotes is invalid",
+			args: []string{"issues", "label:ruby"},
+			want: output{false, []string{"label:ruby"}},
+		},
+		{
+			name: "label with only an opening quote is invalid",
+			args: []string{"pulls", `label:"ruby`},
+			want: output{false, []string{`label:"ruby`}},
+		},
+		{
+			name: "empty label is invalid",
+			args: []string{"pulls", `label:""`},
+			want: output{false, []string{`label:""`}},
+		},
+		{
+			name: "label without a colon is invalid",
+			args: []string{"issues", `label"ruby"`},
+			want: output{false, []string{`label"ruby"`}},
+		},
+		{
+			name: "label with spaces in quotes is valid",
+			args: []string{"issues", `label:"good first issue"`},
+			want: output{true, []string{}},
+		},
 	}
 
 	for _, tt := range tests {
@@ -1624,6 +1649,42 @@ func TestHandleSubscribe(t *testing.T) {
 			result := p.handleSubscribe(nil, args, tc.parameters, userInfo)
 
 			tc.assertions(result)
+		})
+	}
+}
+
+func TestHandleSubscribesAdd(t *testing.T) {
+	mockKVStore, mockAPI, _, _, _ := GetTestSetup(t)
+	p := getPluginTest(mockAPI, mockKVStore)
+	userInfo, err := GetMockGHUserInfo(p)
+	assert.NoError(t, err)
+
+	tests := []struct {
+		name       string
+		parameters []string
+		want       string
+	}{
+		{
+			name:       "label without quotes adds the quoting hint",
+			parameters: []string{"owner/repo", "--features", "issues,label:bug"},
+			want:       "Invalid feature(s) provided: label:bug\nWrap the label name in double quotes, for example `label:\"bug\"`.",
+		},
+		{
+			name:       "invalid feature that is not a label has no quoting hint",
+			parameters: []string{"owner/repo", "--features", "issues,push"},
+			want:       "Invalid feature(s) provided: push",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			args := &model.CommandArgs{
+				UserId:    "test-user-id",
+				ChannelId: "test-channel-id",
+			}
+
+			result := p.handleSubscribesAdd(nil, args, tc.parameters, userInfo)
+
+			assert.Equal(t, tc.want, result)
 		})
 	}
 }

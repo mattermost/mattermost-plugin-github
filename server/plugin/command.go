@@ -94,7 +94,7 @@ func validateFeatures(features []string) (bool, []string) {
 		if _, ok := validFeatures[f]; ok {
 			continue
 		}
-		if strings.HasPrefix(f, "label") {
+		if isValidLabelFeature(f) {
 			hasLabel = true
 			continue
 		}
@@ -111,6 +111,16 @@ func validateFeatures(features []string) (bool, []string) {
 		valid = false
 	}
 	return valid, invalidFeatures
+}
+
+// isValidLabelFeature reports whether feature has the form label:"<name>", which Subscription.Label requires.
+func isValidLabelFeature(feature string) bool {
+	name, ok := strings.CutPrefix(feature, `label:"`)
+	if !ok {
+		return false
+	}
+	name, ok = strings.CutSuffix(name, `"`)
+	return ok && name != "" && !strings.Contains(name, `"`)
 }
 
 // checkFeatureConflict returns false when given features
@@ -547,6 +557,9 @@ func (p *Plugin) handleSubscribesAdd(_ *plugin.Context, args *model.CommandArgs,
 			msg := fmt.Sprintf("Invalid feature(s) provided: %s", strings.Join(ifs, ","))
 			if len(ifs) == 0 {
 				msg = "Feature list must have \"pulls\", \"issues\" or \"issue_creations\" when using a label."
+			}
+			if slices.ContainsFunc(ifs, func(f string) bool { return strings.HasPrefix(f, "label") }) {
+				msg += "\nWrap the label name in double quotes, for example `label:\"bug\"`."
 			}
 			return msg
 		}
