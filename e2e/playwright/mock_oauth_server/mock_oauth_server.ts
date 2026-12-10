@@ -66,7 +66,7 @@ function forwardTo(target: string): express.RequestHandler[] {
         // Express 4 doesn't catch rejected handlers; an unreachable GitHub would otherwise crash the mock.
         let upstream: Awaited<ReturnType<typeof fetch>>;
         try {
-            upstream = await fetch(target + req.url, {method: req.method, headers, body: hasBody ? req.body : undefined});
+            upstream = await fetch(target + req.url, {method: req.method, headers, ...(hasBody ? {body: req.body} : {})});
         } catch (err) {
             res.status(502).send(`mock OAuth server could not reach ${target}: ${err}`);
             return;
