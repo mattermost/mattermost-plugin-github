@@ -168,16 +168,24 @@ func (s *Subscription) DiscussionComments() bool {
 }
 
 func (s *Subscription) Label() string {
-	if !strings.Contains(s.Features.String(), "label:") {
-		return ""
+	return s.quotedFeatureValue("label:")
+}
+
+func (s *Subscription) Category() string {
+	return s.quotedFeatureValue("category:")
+}
+
+// quotedFeatureValue returns the quoted value of the feature with the given
+// prefix, e.g. "Help Wanted" for the feature `label:"Help Wanted"`.
+func (s *Subscription) quotedFeatureValue(prefix string) string {
+	for _, f := range s.Features.ToSlice() {
+		value, found := strings.CutPrefix(f, prefix)
+		if found && len(value) >= 2 && strings.HasPrefix(value, "\"") && strings.HasSuffix(value, "\"") {
+			return value[1 : len(value)-1]
+		}
 	}
 
-	labelSplit := strings.Split(s.Features.String(), "\"")
-	if len(labelSplit) < 3 {
-		return ""
-	}
-
-	return labelSplit[1]
+	return ""
 }
 
 func (s *Subscription) ExcludeOrgMembers() bool {

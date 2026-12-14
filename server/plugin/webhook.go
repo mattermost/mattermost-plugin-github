@@ -1824,6 +1824,10 @@ func (p *Plugin) postDiscussionEvent(event *github.DiscussionEvent) {
 			continue
 		}
 
+		if category := sub.Category(); category != "" && category != event.GetDiscussion().GetDiscussionCategory().GetName() {
+			continue
+		}
+
 		if p.excludeConfigOrgMember(event.GetSender(), sub) {
 			continue
 		}
@@ -1858,6 +1862,10 @@ func (p *Plugin) postDiscussionCommentEvent(event *github.DiscussionCommentEvent
 	}
 	for _, sub := range subs {
 		if !sub.DiscussionComments() {
+			continue
+		}
+
+		if category := sub.Category(); category != "" && category != event.GetDiscussion().GetDiscussionCategory().GetName() {
 			continue
 		}
 

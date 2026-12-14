@@ -190,6 +190,44 @@ func TestString(t *testing.T) {
 	}
 }
 
+func TestLabelAndCategory(t *testing.T) {
+	tests := []struct {
+		name         string
+		features     Features
+		wantLabel    string
+		wantCategory string
+	}{
+		{
+			name:     "no label nor category",
+			features: "issues,discussions",
+		},
+		{
+			name:      "label only",
+			features:  `issues,label:"Help Wanted"`,
+			wantLabel: "Help Wanted",
+		},
+		{
+			name:         "category only",
+			features:     `discussions,category:"Announcements"`,
+			wantCategory: "Announcements",
+		},
+		{
+			name:         "label and category",
+			features:     `discussions,category:"Announcements",issues,label:"Help Wanted"`,
+			wantLabel:    "Help Wanted",
+			wantCategory: "Announcements",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sub := &Subscription{Features: tt.features}
+			assert.Equal(t, tt.wantLabel, sub.Label())
+			assert.Equal(t, tt.wantCategory, sub.Category())
+		})
+	}
+}
+
 func TestSubscribe(t *testing.T) {
 	tests := []struct {
 		name   string

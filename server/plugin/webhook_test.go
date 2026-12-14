@@ -1907,6 +1907,35 @@ func TestPostDiscussionEvent(t *testing.T) {
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
 			},
 		},
+		{
+			name:  "discussion in the subscribed category",
+			event: GetMockDiscussionEvent(MockRepo, MockOrg, MockSender),
+			setup: func() {
+				mockKvStore.EXPECT().Get("subscriptions", mock.MatchedBy(func(val any) bool {
+					_, ok := val.(**Subscriptions)
+					return ok
+				})).DoAndReturn(setupMockSubscriptions(map[string][]*Subscription{
+					"mockrepo/mockorg": {
+						{ChannelID: MockChannelID, CreatorID: MockCreatorID, Features: featureDiscussions + `,category:"Announcements"`, Repository: MockRepo},
+					},
+				})).Times(1)
+				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
+			},
+		},
+		{
+			name:  "discussion not in the subscribed category",
+			event: GetMockDiscussionEvent(MockRepo, MockOrg, MockSender),
+			setup: func() {
+				mockKvStore.EXPECT().Get("subscriptions", mock.MatchedBy(func(val any) bool {
+					_, ok := val.(**Subscriptions)
+					return ok
+				})).DoAndReturn(setupMockSubscriptions(map[string][]*Subscription{
+					"mockrepo/mockorg": {
+						{ChannelID: MockChannelID, CreatorID: MockCreatorID, Features: featureDiscussions + `,category:"Ideas"`, Repository: MockRepo},
+					},
+				})).Times(1)
+			},
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -2167,6 +2196,35 @@ func TestPostDiscussionCommentEvent(t *testing.T) {
 					},
 				})).Times(1)
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
+			},
+		},
+		{
+			name:  "discussion comment in the subscribed category",
+			event: GetMockDiscussionCommentEvent(MockRepo, MockOrg, "created", MockSender),
+			setup: func() {
+				mockKvStore.EXPECT().Get("subscriptions", mock.MatchedBy(func(val any) bool {
+					_, ok := val.(**Subscriptions)
+					return ok
+				})).DoAndReturn(setupMockSubscriptions(map[string][]*Subscription{
+					"mockrepo/mockorg": {
+						{ChannelID: MockChannelID, CreatorID: MockCreatorID, Features: featureDiscussionComments + `,category:"Announcements"`, Repository: MockRepo},
+					},
+				})).Times(1)
+				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
+			},
+		},
+		{
+			name:  "discussion comment not in the subscribed category",
+			event: GetMockDiscussionCommentEvent(MockRepo, MockOrg, "created", MockSender),
+			setup: func() {
+				mockKvStore.EXPECT().Get("subscriptions", mock.MatchedBy(func(val any) bool {
+					_, ok := val.(**Subscriptions)
+					return ok
+				})).DoAndReturn(setupMockSubscriptions(map[string][]*Subscription{
+					"mockrepo/mockorg": {
+						{ChannelID: MockChannelID, CreatorID: MockCreatorID, Features: featureDiscussionComments + `,category:"Ideas"`, Repository: MockRepo},
+					},
+				})).Times(1)
 			},
 		},
 	}

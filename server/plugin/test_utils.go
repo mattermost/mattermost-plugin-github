@@ -35,6 +35,7 @@ const (
 	MockBranch         = "mockBranch"
 	MockRepo           = "mockRepo"
 	MockIssueAuthor    = "issueAuthor"
+	MockCategory       = "Announcements"
 	GithubBaseURL      = "https://github.com/"
 )
 
@@ -431,7 +432,8 @@ func GetMockDiscussionEvent(repo, org, sender string) *github.DiscussionEvent {
 		},
 		Sender: &github.User{Login: github.String(sender)},
 		Discussion: &github.Discussion{
-			Number: github.Int(123),
+			Number:             github.Int(123),
+			DiscussionCategory: &github.DiscussionCategory{Name: github.String(MockCategory)},
 		},
 	}
 }
@@ -468,6 +470,9 @@ func GetMockDiscussionCommentEvent(repo, org, action, sender string) *github.Dis
 			FullName: github.String(fmt.Sprintf("%s/%s", repo, org)),
 		},
 		Sender: &github.User{Login: github.String(sender)},
+		Discussion: &github.Discussion{
+			DiscussionCategory: &github.DiscussionCategory{Name: github.String(MockCategory)},
+		},
 		Comment: &github.CommentDiscussion{
 			ID: github.Int64(456),
 		},
