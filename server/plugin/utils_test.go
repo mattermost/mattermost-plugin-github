@@ -67,6 +67,12 @@ func TestFixGithubNotificationSubjectURL(t *testing.T) {
 		{Text: "https://ghe.example.com/github/api/v3/repos/o/r/pulls/comments/203001043", Expected: "https://ghe.example.com/github/o/r/pull/2#discussion_r203001043", IssueNum: "2"},
 		{Text: "https://ghe.example.com/github/api/v3/repos/o/r/comments/42623107", Expected: "https://ghe.example.com/github/o/r/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
 		{Text: "https://ghe.example.com/sub/github/api/v3/repos/o/r/comments/42623107", Expected: "https://ghe.example.com/sub/github/o/r/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/issues/comments/9", Expected: "https://ghe.example.com/github/o/issues/commit/abc#commitcomment-9", IssueNum: "abc"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/issues/issues/comments/9", Expected: "https://ghe.example.com/github/o/issues/issues/4#issuecomment-9", IssueNum: "4"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/issues/pulls/comments/9", Expected: "https://ghe.example.com/github/o/issues/pull/2#discussion_r9", IssueNum: "2"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/pull/comments/9", Expected: "https://ghe.example.com/github/o/pull/commit/abc#commitcomment-9", IssueNum: "abc"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/pull/issues/comments/9", Expected: "https://ghe.example.com/github/o/pull/issues/4#issuecomment-9", IssueNum: "4"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/pull/pulls/comments/9", Expected: "https://ghe.example.com/github/o/pull/pull/2#discussion_r9", IssueNum: "2"},
 	}
 
 	for _, tc := range tcs {

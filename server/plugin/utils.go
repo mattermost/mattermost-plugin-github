@@ -190,34 +190,79 @@ func parseGitHubUsernamesFromText(text string) []string {
 }
 
 func fixGithubNotificationSubjectURL(rawURL, issueNum string) string {
-	rawURL = strings.Replace(rawURL, "api.", "", 1)
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		rawURL = strings.Replace(rawURL, "api.", "", 1)
+		rawURL = strings.Replace(rawURL, "repos/", "", 1)
+		rawURL = strings.Replace(rawURL, "/pulls/", "/pull/", 1)
+		rawURL = strings.Replace(rawURL, "/commits/", "/commit/", 1)
+		rawURL = strings.Replace(rawURL, "/api/v3", "", 1)
+		return strings.Replace(rawURL, "comments/", issueNum+"#issuecomment-", 1)
+	}
+
+	parsed.Host = strings.Replace(parsed.Host, "api.", "", 1)
+
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	prefixEnd, repoStart := -1, -1
+	for i := 0; i+1 < len(parts); i++ {
+		if parts[i] == "api" && parts[i+1] == "v3" {
+			prefixEnd = i
+			repoStart = i + 2
+			if repoStart < len(parts) && parts[repoStart] == "repos" {
+				repoStart++
+			}
+			break
+		}
+	}
+	if repoStart == -1 {
+		for i := range parts {
+			if parts[i] == "repos" {
+				prefixEnd = i
+				repoStart = i + 1
+				break
+			}
+		}
+	}
+
+	if repoStart != -1 && repoStart+2 <= len(parts) {
+		baseParts := make([]string, 0, prefixEnd+2)
+		baseParts = append(baseParts, parts[:prefixEnd]...)
+		baseParts = append(baseParts, parts[repoStart], parts[repoStart+1])
+		basePath := "/" + strings.Join(baseParts, "/")
+		endpoint := parts[repoStart+2:]
+
+		switch {
+		case len(endpoint) == 3 && endpoint[0] == "issues" && endpoint[1] == "comments":
+			parsed.Path = basePath + "/issues/" + issueNum
+			parsed.Fragment = "issuecomment-" + endpoint[2]
+			return parsed.String()
+		case len(endpoint) == 3 && (endpoint[0] == "pulls" || endpoint[0] == "pull") && endpoint[1] == "comments":
+			parsed.Path = basePath + "/pull/" + issueNum
+			parsed.Fragment = "discussion_r" + endpoint[2]
+			return parsed.String()
+		case len(endpoint) == 2 && endpoint[0] == "comments":
+			parsed.Path = basePath + "/commit/" + issueNum
+			parsed.Fragment = "commitcomment-" + endpoint[1]
+			return parsed.String()
+		case len(endpoint) >= 1 && endpoint[0] == "pulls":
+			endpoint = append([]string{"pull"}, endpoint[1:]...)
+		case len(endpoint) >= 1 && endpoint[0] == "commits":
+			endpoint = append([]string{"commit"}, endpoint[1:]...)
+		}
+
+		if len(endpoint) == 0 {
+			parsed.Path = basePath
+		} else {
+			parsed.Path = basePath + "/" + strings.Join(endpoint, "/")
+		}
+		return parsed.String()
+	}
+
+	rawURL = parsed.String()
 	rawURL = strings.Replace(rawURL, "repos/", "", 1)
 	rawURL = strings.Replace(rawURL, "/pulls/", "/pull/", 1)
 	rawURL = strings.Replace(rawURL, "/commits/", "/commit/", 1)
 	rawURL = strings.Replace(rawURL, "/api/v3", "", 1)
-
-	parsed, err := url.Parse(rawURL)
-	if err != nil {
-		return strings.Replace(rawURL, "comments/", issueNum+"#issuecomment-", 1)
-	}
-
-	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	n := len(parts)
-	switch {
-	case n >= 5 && parts[n-3] == "issues" && parts[n-2] == "comments":
-		parsed.Path = "/" + strings.Join(parts[:n-3], "/") + "/issues/" + issueNum
-		parsed.Fragment = "issuecomment-" + parts[n-1]
-		return parsed.String()
-	case n >= 5 && parts[n-3] == "pull" && parts[n-2] == "comments":
-		parsed.Path = "/" + strings.Join(parts[:n-3], "/") + "/pull/" + issueNum
-		parsed.Fragment = "discussion_r" + parts[n-1]
-		return parsed.String()
-	case n >= 4 && parts[n-2] == "comments":
-		parsed.Path = "/" + strings.Join(parts[:n-2], "/") + "/commit/" + issueNum
-		parsed.Fragment = "commitcomment-" + parts[n-1]
-		return parsed.String()
-	}
-
 	return rawURL
 }
 
