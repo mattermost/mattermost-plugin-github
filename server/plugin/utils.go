@@ -202,18 +202,19 @@ func fixGithubNotificationSubjectURL(rawURL, issueNum string) string {
 	}
 
 	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	n := len(parts)
 	switch {
-	case len(parts) == 5 && parts[2] == "issues" && parts[3] == "comments":
-		parsed.Path = fmt.Sprintf("/%s/%s/issues/%s", parts[0], parts[1], issueNum)
-		parsed.Fragment = "issuecomment-" + parts[4]
+	case n >= 5 && parts[n-3] == "issues" && parts[n-2] == "comments":
+		parsed.Path = "/" + strings.Join(parts[:n-3], "/") + "/issues/" + issueNum
+		parsed.Fragment = "issuecomment-" + parts[n-1]
 		return parsed.String()
-	case len(parts) == 5 && parts[2] == "pull" && parts[3] == "comments":
-		parsed.Path = fmt.Sprintf("/%s/%s/pull/%s", parts[0], parts[1], issueNum)
-		parsed.Fragment = "discussion_r" + parts[4]
+	case n >= 5 && parts[n-3] == "pull" && parts[n-2] == "comments":
+		parsed.Path = "/" + strings.Join(parts[:n-3], "/") + "/pull/" + issueNum
+		parsed.Fragment = "discussion_r" + parts[n-1]
 		return parsed.String()
-	case len(parts) == 4 && parts[2] == "comments":
-		parsed.Path = fmt.Sprintf("/%s/%s/commit/%s", parts[0], parts[1], issueNum)
-		parsed.Fragment = "commitcomment-" + parts[3]
+	case n >= 4 && parts[n-2] == "comments":
+		parsed.Path = "/" + strings.Join(parts[:n-2], "/") + "/commit/" + issueNum
+		parsed.Fragment = "commitcomment-" + parts[n-1]
 		return parsed.String()
 	}
 
