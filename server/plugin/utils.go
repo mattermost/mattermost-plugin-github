@@ -189,14 +189,35 @@ func parseGitHubUsernamesFromText(text string) []string {
 	return usernames
 }
 
-func fixGithubNotificationSubjectURL(url, issueNum string) string {
-	url = strings.Replace(url, "api.", "", 1)
-	url = strings.Replace(url, "repos/", "", 1)
-	url = strings.Replace(url, "/pulls/", "/pull/", 1)
-	url = strings.Replace(url, "/commits/", "/commit/", 1)
-	url = strings.Replace(url, "/api/v3", "", 1)
-	url = strings.Replace(url, "comments/", issueNum+"#issuecomment-", 1)
-	return url
+func fixGithubNotificationSubjectURL(rawURL, issueNum string) string {
+	rawURL = strings.Replace(rawURL, "api.", "", 1)
+	rawURL = strings.Replace(rawURL, "repos/", "", 1)
+	rawURL = strings.Replace(rawURL, "/pulls/", "/pull/", 1)
+	rawURL = strings.Replace(rawURL, "/commits/", "/commit/", 1)
+	rawURL = strings.Replace(rawURL, "/api/v3", "", 1)
+
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return strings.Replace(rawURL, "comments/", issueNum+"#issuecomment-", 1)
+	}
+
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	switch {
+	case len(parts) == 5 && parts[2] == "issues" && parts[3] == "comments":
+		parsed.Path = fmt.Sprintf("/%s/%s/issues/%s", parts[0], parts[1], issueNum)
+		parsed.Fragment = "issuecomment-" + parts[4]
+		return parsed.String()
+	case len(parts) == 5 && parts[2] == "pull" && parts[3] == "comments":
+		parsed.Path = fmt.Sprintf("/%s/%s/pull/%s", parts[0], parts[1], issueNum)
+		parsed.Fragment = "discussion_r" + parts[4]
+		return parsed.String()
+	case len(parts) == 4 && parts[2] == "comments":
+		parsed.Path = fmt.Sprintf("/%s/%s/commit/%s", parts[0], parts[1], issueNum)
+		parsed.Fragment = "commitcomment-" + parts[3]
+		return parsed.String()
+	}
+
+	return rawURL
 }
 
 func fullNameFromOwnerAndRepo(owner, repo string) string {
