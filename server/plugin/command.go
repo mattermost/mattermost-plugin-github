@@ -180,7 +180,7 @@ func (p *Plugin) handleMuteList(_ *model.CommandArgs, userInfo *GitHubUserInfo) 
 	for _, user := range mutedUsernames {
 		fmt.Fprintf(&mutedUsers, "- %v\n", user)
 	}
-	if len(mutedUsers.String()) == 0 {
+	if mutedUsers.Len() == 0 {
 		return "You have no muted users"
 	}
 	return "Your muted users:\n" + mutedUsers.String()
