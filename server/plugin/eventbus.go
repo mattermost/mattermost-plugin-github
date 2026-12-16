@@ -106,6 +106,15 @@ func (p *Plugin) registerEventBusContributions() error {
 		}
 	}
 
+	// An action without AllowedCallers is callable by every plugin.
+	if len(trusted) == 0 {
+		return nil
+	}
+	for _, def := range busActionDefs() {
+		if err := p.client.Actions.Register(def.descriptor(trusted), p.actionHandler(def)); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
