@@ -1665,10 +1665,10 @@ func (p *Plugin) getRepositories(c *UserContext, w http.ResponseWriter, r *http.
 				if statusCode == http.StatusNotFound {
 					orgRepos, err = p.getRepositoryList(c.Ctx, c.GHInfo, org, githubClient, opt)
 					if err != nil {
-						c.Log.WithError(err).Warnf("Failed to list repositories", "Organization", org)
+						c.Log.WithError(err).Warnf("Failed to list repositories for organization %s", org)
 					}
 				} else {
-					c.Log.WithError(err).Warnf("Failed to list repositories", "Organization", org)
+					c.Log.WithError(err).Warnf("Failed to list repositories for organization %s", org)
 				}
 			}
 
