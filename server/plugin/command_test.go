@@ -1821,7 +1821,7 @@ func TestCheckIfConfiguredWebhookExists(t *testing.T) {
 		require.NoError(t, err)
 		configureSiteURL(mockAPI)
 
-		var orgHooksCalls int32
+		var orgHooksCalls atomic.Int32
 		mux := http.NewServeMux()
 		mux.HandleFunc(fmt.Sprintf("/repos/%s/%s/hooks", owner, repo), func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("[]"))
@@ -1830,7 +1830,7 @@ func TestCheckIfConfiguredWebhookExists(t *testing.T) {
 			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
 		})
 		mux.HandleFunc(fmt.Sprintf("/orgs/%s/hooks", owner), func(w http.ResponseWriter, _ *http.Request) {
-			atomic.AddInt32(&orgHooksCalls, 1)
+			orgHooksCalls.Add(1)
 			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
 		})
 		server := httptest.NewServer(mux)
@@ -1839,7 +1839,7 @@ func TestCheckIfConfiguredWebhookExists(t *testing.T) {
 		found, err := p.checkIfConfiguredWebhookExists(context.Background(), newGitHubClient(t, server), userInfo, repo, owner)
 		require.NoError(t, err)
 		assert.False(t, found)
-		assert.Zero(t, atomic.LoadInt32(&orgHooksCalls), "org-hooks endpoint must not be called for user-owned repos")
+		assert.Zero(t, orgHooksCalls.Load(), "org-hooks endpoint must not be called for user-owned repos")
 	})
 
 	t.Run("repo-level webhook matches site URL", func(t *testing.T) {

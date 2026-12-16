@@ -336,11 +336,11 @@ func TestGetToDoDisplayText(t *testing.T) {
 				"",
 				"Discussion",
 				&github.Repository{
-					HTMLURL: model.NewPointer("https://github.com/mattermost/mattermost-plugin-github"),
+					HTMLURL: new("https://github.com/mattermost/mattermost-plugin-github"),
 					Owner: &github.User{
-						Login: model.NewPointer("mattermost"),
+						Login: new("mattermost"),
 					},
-					Name: model.NewPointer("mattermost-plugin-github"),
+					Name: new("mattermost-plugin-github"),
 				},
 			},
 			want: "* [mattermost/...github](https://github.com/mattermost/mattermost-plugin-github) Discussion : Test discussion title!\n",
@@ -493,9 +493,9 @@ func TestGetSiteURL(t *testing.T) {
 		expectErr   bool
 	}{
 		"nil SiteURL":        {siteURL: nil, expectErr: true},
-		"empty SiteURL":      {siteURL: model.NewPointer(""), expectErr: true},
-		"valid SiteURL":      {siteURL: model.NewPointer("https://example.com"), expectedURL: "https://example.com"},
-		"trailing slash cut": {siteURL: model.NewPointer("https://example.com/"), expectedURL: "https://example.com"},
+		"empty SiteURL":      {siteURL: new(""), expectErr: true},
+		"valid SiteURL":      {siteURL: new("https://example.com"), expectedURL: "https://example.com"},
+		"trailing slash cut": {siteURL: new("https://example.com/"), expectedURL: "https://example.com"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			api := &plugintest.API{}

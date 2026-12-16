@@ -1450,10 +1450,10 @@ const reviewCommentsPath = "/api/v3/repos/mockOrg/mockRepo/pulls/42/reviews/7/co
 // pull request and review, as needed to fetch the review's inline comments.
 func getMockReviewEventWithIDs() *github.PullRequestReviewEvent {
 	event := GetMockPullRequestReviewEvent(actionSubmitted, "commented", MockRepo, false, "reviewerUser", "authorUser")
-	event.Repo.Owner = &github.User{Login: github.String(MockOrg)}
-	event.PullRequest.Number = github.Int(42)
+	event.Repo.Owner = &github.User{Login: new(MockOrg)}
+	event.PullRequest.Number = new(42)
 	event.Review.ID = github.Int64(7)
-	event.Review.HTMLURL = github.String("https://github.com/mockOrg/mockRepo/pull/42#pullrequestreview-7")
+	event.Review.HTMLURL = new("https://github.com/mockOrg/mockRepo/pull/42#pullrequestreview-7")
 	return event
 }
 
@@ -1715,7 +1715,7 @@ func TestIsThreadRepliesOnlyReview(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			review := &github.PullRequestReview{State: github.String(tc.state), Body: github.String(tc.body)}
+			review := &github.PullRequestReview{State: new(tc.state), Body: new(tc.body)}
 			assert.Equal(t, tc.expected, isThreadRepliesOnlyReview(review, tc.comments, tc.moreComments))
 		})
 	}
@@ -2278,7 +2278,7 @@ func TestIncludeOnlyOrgMembers(t *testing.T) {
 		{
 			name: "IncludeOnlyOrgMembers flag is false",
 			user: github.User{
-				Login: github.String(orgMember),
+				Login: new(orgMember),
 			},
 			subscription: Subscription{
 				Flags: SubscriptionFlags{IncludeOnlyOrgMembers: false},
@@ -2289,7 +2289,7 @@ func TestIncludeOnlyOrgMembers(t *testing.T) {
 		{
 			name: "Failed to get GitHub Client",
 			user: github.User{
-				Login: github.String(orgMember),
+				Login: new(orgMember),
 			},
 			subscription: Subscription{
 				CreatorID: model.NewId(),

@@ -28,12 +28,12 @@ func TestPrRefFromIssue(t *testing.T) {
 
 	t.Run("prefers explicit Repository fields", func(t *testing.T) {
 		pr := &github.Issue{
-			Number:    github.Int(42),
-			HTMLURL:   github.String("https://github.com/wrong/wrong/pull/42"),
+			Number:    new(42),
+			HTMLURL:   new("https://github.com/wrong/wrong/pull/42"),
 			CreatedAt: &createdAt,
 			Repository: &github.Repository{
-				Name:  github.String("right"),
-				Owner: &github.User{Login: github.String("owner")},
+				Name:  new("right"),
+				Owner: &github.User{Login: new("owner")},
 			},
 		}
 		got := prRefFromIssue(pr, baseURL)
@@ -42,8 +42,8 @@ func TestPrRefFromIssue(t *testing.T) {
 
 	t.Run("falls back to HTMLURL parsing when Repository is missing", func(t *testing.T) {
 		pr := &github.Issue{
-			Number:    github.Int(7),
-			HTMLURL:   github.String("https://github.com/mattermost/plugin-github/pull/7"),
+			Number:    new(7),
+			HTMLURL:   new("https://github.com/mattermost/plugin-github/pull/7"),
 			CreatedAt: &createdAt,
 		}
 		got := prRefFromIssue(pr, baseURL)
@@ -52,7 +52,7 @@ func TestPrRefFromIssue(t *testing.T) {
 }
 
 func TestFindMostRecentReviewRequestTime(t *testing.T) {
-	user := func(login string) *github.User { return &github.User{Login: github.String(login)} }
+	user := func(login string) *github.User { return &github.User{Login: new(login)} }
 	at := func(s string) *github.Timestamp {
 		ts, err := time.Parse(time.RFC3339, s)
 		if err != nil {
@@ -62,7 +62,7 @@ func TestFindMostRecentReviewRequestTime(t *testing.T) {
 	}
 	ev := func(name, login, ts string) *github.Timeline {
 		return &github.Timeline{
-			Event:     github.String(name),
+			Event:     new(name),
 			Reviewer:  user(login),
 			CreatedAt: at(ts),
 		}
@@ -148,8 +148,8 @@ func TestFindEarliestSurvivingTeamRequestTime(t *testing.T) {
 	}
 	teamEv := func(name, slug, ts string) *github.Timeline {
 		return &github.Timeline{
-			Event:         github.String(name),
-			RequestedTeam: &github.Team{Slug: github.String(slug)},
+			Event:         new(name),
+			RequestedTeam: &github.Team{Slug: new(slug)},
 			CreatedAt:     at(ts),
 		}
 	}
@@ -218,8 +218,8 @@ func TestFindEarliestSurvivingTeamRequestTime(t *testing.T) {
 
 	t.Run("user-scoped events with nil RequestedTeam are skipped", func(t *testing.T) {
 		userEv := &github.Timeline{
-			Event:     github.String("review_requested"),
-			Reviewer:  &github.User{Login: github.String("alice")},
+			Event:     new("review_requested"),
+			Reviewer:  &github.User{Login: new("alice")},
 			CreatedAt: at("2026-04-15T10:00:00Z"),
 		}
 		events := []*github.Timeline{

@@ -47,6 +47,10 @@ linters:
       - path: _test\.go
         linters:
           - bodyclose
+          - gosec
+      - path: ^build/
+        linters:
+          - gosec
 
 formatters:
   enable:
