@@ -653,7 +653,7 @@ func (p *Plugin) getConnected(c *Context, w http.ResponseWriter, r *http.Request
 					c.Log.WithError(err).Warnf("Failed to create GitHub todo message")
 				}
 				info.LastToDoPostAt = now
-				if err := p.storeGitHubUserInfo(info, p.getConfiguration().EncryptionKey); err != nil {
+				if err := p.updateGitHubUserPreferences(info, func(current *GitHubUserInfo) { current.LastToDoPostAt = now }); err != nil {
 					c.Log.WithError(err).Warnf("Failed to store github info for new user")
 				}
 			}
@@ -1196,7 +1196,7 @@ func (p *Plugin) updateSettings(c *UserContext, w http.ResponseWriter, r *http.R
 	info := c.GHInfo
 	info.Settings = settings
 
-	if err := p.storeGitHubUserInfo(info, p.getConfiguration().EncryptionKey); err != nil {
+	if err := p.updateGitHubUserPreferences(info, func(current *GitHubUserInfo) { current.Settings = settings }); err != nil {
 		c.Log.WithError(err).Errorf("Failed to store GitHub user info")
 		p.writeAPIError(w, &APIErrorResponse{Message: "error occurred while updating settings", StatusCode: http.StatusInternalServerError})
 		return
@@ -1475,6 +1475,9 @@ func (p *Plugin) getRepositoryListByOrg(c context.Context, ghInfo *GitHubUserInf
 			return nil
 		})
 		if cErr != nil {
+			if resp == nil {
+				return nil, http.StatusInternalServerError, cErr
+			}
 			return nil, resp.StatusCode, cErr
 		}
 
@@ -1843,14 +1846,18 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 		}
 
 		c.Log.WithError(cErr).Warnf("Failed to create issue")
+		status := http.StatusInternalServerError
+		if resp != nil {
+			status = resp.StatusCode
+		}
 		p.writeAPIError(w,
 			&APIErrorResponse{
 				ID: "",
-				Message: "failed to create issue: " + getFailReason(resp.StatusCode,
+				Message: "failed to create issue: " + getFailReason(status,
 					issue.Repo,
 					currentUser.Username,
 				),
-				StatusCode: resp.StatusCode,
+				StatusCode: status,
 			})
 		return
 	}

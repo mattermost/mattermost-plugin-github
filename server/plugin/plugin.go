@@ -5,6 +5,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -176,16 +177,20 @@ func (p *Plugin) GetGitHubClient(ctx context.Context, userID string) (*github.Cl
 }
 
 func (p *Plugin) githubConnectUser(_ context.Context, info *GitHubUserInfo) *github.Client {
-	tok := *info.Token
-	return p.githubConnectToken(tok)
+	client, err := getGitHubClient(p.githubUserHTTPClient(info), p.getConfiguration())
+	if err != nil {
+		p.client.Log.Warn("Failed to create GitHub client", "error", err.Error())
+		return nil
+	}
+	return client
 }
 
 func (p *Plugin) graphQLConnect(info *GitHubUserInfo) *graphql.Client {
 	conf := p.getConfiguration()
 	if testOAuthServerURL != "" && conf.EnterpriseBaseURL == "" {
-		return graphql.NewClientWithURL(p.client.Log, p.configuration.getOrganizations, *info.Token, info.GitHubUsername, conf.GitHubOrg, testOAuthServerURL+"/api/graphql")
+		return graphql.NewClientWithURL(p.client.Log, conf.getOrganizations, p.githubUserHTTPClient(info), info.GitHubUsername, conf.GitHubOrg, testOAuthServerURL+"/api/graphql")
 	}
-	return graphql.NewClient(p.client.Log, p.configuration.getOrganizations, *info.Token, info.GitHubUsername, conf.GitHubOrg, conf.EnterpriseBaseURL)
+	return graphql.NewClient(p.client.Log, conf.getOrganizations, p.githubUserHTTPClient(info), info.GitHubUsername, conf.GitHubOrg, conf.EnterpriseBaseURL)
 }
 
 func (p *Plugin) githubConnectToken(token oauth2.Token) *github.Client {
@@ -315,6 +320,9 @@ func (p *Plugin) OnActivate() error {
 		resetErr := p.forceResetAllMM34646()
 		if resetErr != nil {
 			p.client.Log.Debug("failed to reset user tokens", "error", resetErr.Error())
+		}
+		if err := p.encryptStoredGitHubRefreshTokens(); err != nil {
+			p.client.Log.Warn("Failed to encrypt stored GitHub refresh tokens; migration will retry on next activation", "error", err.Error())
 		}
 	}()
 
@@ -657,12 +665,13 @@ func parseScopes(header string) []string {
 }
 
 type GitHubUserInfo struct {
-	UserID              string
-	Token               *oauth2.Token
-	GitHubUsername      string
-	LastToDoPostAt      int64
-	Settings            *UserSettings
-	AllowedPrivateRepos bool
+	UserID                string
+	Token                 *oauth2.Token
+	GitHubUsername        string
+	LastToDoPostAt        int64
+	Settings              *UserSettings
+	AllowedPrivateRepos   bool
+	RefreshTokenEncrypted bool `json:",omitempty"`
 
 	// MM34646ResetTokenDone is set for a user whose token has been reset for MM-34646.
 	MM34646ResetTokenDone bool
@@ -676,14 +685,18 @@ type UserSettings struct {
 }
 
 func (p *Plugin) storeGitHubUserInfo(info *GitHubUserInfo, encryptionKey string) error {
-	encryptedToken, err := encrypt([]byte(encryptionKey), info.Token.AccessToken)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	unlock, err := p.lockGitHubToken(ctx, info.UserID)
 	if err != nil {
-		return errors.Wrap(err, "error occurred while encrypting access token")
+		return err
 	}
-
-	info.Token.AccessToken = encryptedToken
-
-	if _, err := p.store.Set(info.UserID+githubTokenKey, info); err != nil {
+	defer unlock()
+	stored, err := encryptGitHubUserInfo(info, encryptionKey)
+	if err != nil {
+		return err
+	}
+	if _, err := p.store.Set(info.UserID+githubTokenKey, stored); err != nil {
 		return errors.Wrap(err, "error occurred while trying to store user info into KV store")
 	}
 
@@ -702,13 +715,10 @@ func (p *Plugin) getGitHubUserInfo(userID string) (*GitHubUserInfo, *APIErrorRes
 		return nil, &APIErrorResponse{ID: apiErrorIDNotConnected, Message: "Must connect user account to GitHub first.", StatusCode: http.StatusBadRequest}
 	}
 
-	unencryptedToken, err := decrypt([]byte(config.EncryptionKey), userInfo.Token.AccessToken)
-	if err != nil {
+	if err := decryptGitHubUserInfo(userInfo, config.EncryptionKey); err != nil {
 		p.client.Log.Error("Failed to decrypt access token", "error", err.Error())
 		return nil, &APIErrorResponse{ID: "", Message: "Unable to decrypt access token.", StatusCode: http.StatusInternalServerError}
 	}
-
-	userInfo.Token.AccessToken = unencryptedToken
 
 	return userInfo, nil
 }
@@ -743,30 +753,29 @@ func (p *Plugin) getGitHubToUsernameMapping(githubUsername string) string {
 	return user.Username
 }
 
-func (p *Plugin) disconnectGitHubAccount(userID string) {
-	userInfo, apiErr := p.getGitHubUserInfo(userID)
-	if apiErr != nil {
-		if apiErr.ID == apiErrorIDNotConnected {
-			return
-		}
-
-		p.client.Log.Warn("Failed to load user info for disconnect, falling back to force-disconnect",
-			"user_id", userID, "error", apiErr.Message)
-		var rawInfo *GitHubUserInfo
-		if err := p.store.Get(userID+githubTokenKey, &rawInfo); err != nil {
-			p.client.Log.Warn("Failed to load raw user info during fallback disconnect",
-				"user_id", userID, "error", err.Error())
-		}
-		githubUsername := ""
-		if rawInfo != nil {
-			githubUsername = rawInfo.GitHubUsername
-		}
-		p.forceDisconnectUser(userID, githubUsername)
-		return
+func (p *Plugin) disconnectGitHubAccount(userID string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	unlock, err := p.lockGitHubToken(ctx, userID)
+	if err != nil {
+		return err
 	}
+	defer unlock()
+	return p.disconnectGitHubAccountLocked(userID)
+}
 
+func (p *Plugin) disconnectGitHubAccountLocked(userID string) error {
+	// Disconnect does not need plaintext credentials and must also work when
+	// decryption is unavailable after an encryption key configuration error.
+	var userInfo *GitHubUserInfo
+	if err := p.store.Get(userID+githubTokenKey, &userInfo); err != nil {
+		return errors.Wrap(err, "unable to load GitHub connection for disconnect")
+	}
+	if userInfo == nil {
+		return nil
+	}
 	if err := p.store.Delete(userID + githubTokenKey); err != nil {
-		p.client.Log.Warn("Failed to delete github token from KV store", "userID", userID, "error", err.Error())
+		return errors.Wrap(err, "unable to delete GitHub connection")
 	}
 
 	if err := p.store.Delete(userInfo.GitHubUsername + githubUsernameKey); err != nil {
@@ -796,6 +805,7 @@ func (p *Plugin) disconnectGitHubAccount(userID string) {
 		nil,
 		&model.WebsocketBroadcast{UserId: userID},
 	)
+	return nil
 }
 
 // reEncryptUserData re-encrypts all connected users' access tokens when
@@ -871,33 +881,41 @@ func (p *Plugin) reEncryptUserData(newEncryptionKey, previousEncryptionKey strin
 // re-encrypts it with the new key. Returns the GitHub username (best-effort,
 // may be empty) and any error encountered.
 func (p *Plugin) reEncryptUserToken(kvKey, newEncryptionKey, previousEncryptionKey string) (string, error) {
-	var userInfo *GitHubUserInfo
-	if err := p.store.Get(kvKey, &userInfo); err != nil {
-		return "", errors.Wrap(err, "could not load user info")
-	}
-	if userInfo == nil {
-		return "", errors.New("user info not found")
-	}
-
-	if userInfo.Token == nil || userInfo.Token.AccessToken == "" {
-		return userInfo.GitHubUsername, errors.New("user has no token to re-encrypt")
-	}
-
-	if _, err := decrypt([]byte(newEncryptionKey), userInfo.Token.AccessToken); err == nil {
-		return userInfo.GitHubUsername, nil
-	}
-
-	plainToken, err := decrypt([]byte(previousEncryptionKey), userInfo.Token.AccessToken)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	unlock, err := p.lockGitHubToken(ctx, strings.TrimSuffix(kvKey, githubTokenKey))
 	if err != nil {
-		return userInfo.GitHubUsername, errors.Wrap(err, "could not decrypt token with previous key")
+		return "", err
 	}
+	defer unlock()
 
-	userInfo.Token.AccessToken = plainToken
-	if err := p.storeGitHubUserInfo(userInfo, newEncryptionKey); err != nil {
-		return userInfo.GitHubUsername, errors.Wrap(err, "could not store re-encrypted token")
-	}
+	var username string
+	err = p.store.SetAtomicWithRetries(kvKey, func(oldValue []byte) (any, error) {
+		var userInfo *GitHubUserInfo
+		if decodeErr := json.Unmarshal(oldValue, &userInfo); decodeErr != nil {
+			return nil, errors.Wrap(decodeErr, "could not load user info")
+		}
+		if userInfo == nil {
+			return nil, errors.New("user info not found")
+		}
+		username = userInfo.GitHubUsername
+		if userInfo.Token == nil || userInfo.Token.AccessToken == "" {
+			return nil, errors.New("user has no token to encrypt")
+		}
 
-	return userInfo.GitHubUsername, nil
+		key := previousEncryptionKey
+		if _, decryptErr := decrypt([]byte(newEncryptionKey), userInfo.Token.AccessToken); decryptErr == nil {
+			if userInfo.Token.RefreshToken == "" || userInfo.RefreshTokenEncrypted {
+				return oldValue, nil
+			}
+			key = newEncryptionKey
+		}
+		if decryptErr := decryptGitHubUserInfo(userInfo, key); decryptErr != nil {
+			return nil, errors.Wrap(decryptErr, "could not decrypt token with previous key")
+		}
+		return encryptGitHubUserInfo(userInfo, newEncryptionKey)
+	})
+	return username, err
 }
 
 // forceDisconnectUser performs a best-effort cleanup of a user's encrypted
@@ -1385,6 +1403,9 @@ func isGitHubAuthFailure(err error) bool {
 	if err == nil {
 		return false
 	}
+	if errors.Is(err, errGitHubReauthorizationRequired) {
+		return true
+	}
 
 	// REST API: go-github returns a typed *github.ErrorResponse with the HTTP status.
 	var ghErr *github.ErrorResponse
@@ -1440,7 +1461,23 @@ func isSAMLError(ghErr *github.ErrorResponse) bool {
 }
 
 func (p *Plugin) handleRevokedToken(info *GitHubUserInfo) {
-	p.disconnectGitHubAccount(info.UserID)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	unlock, err := p.lockGitHubToken(ctx, info.UserID)
+	if err != nil {
+		p.client.Log.Warn("Unable to lock GitHub connection for disconnect", "user_id", info.UserID, "error", err.Error())
+		return
+	}
+	defer unlock()
+	current, apiErr := p.getGitHubUserInfo(info.UserID)
+	if apiErr != nil || current.GitHubUsername != info.GitHubUsername || current.Token.AccessToken != info.Token.AccessToken {
+		// A concurrent request may already have renewed or disconnected this account.
+		return
+	}
+	if err := p.disconnectGitHubAccountLocked(info.UserID); err != nil {
+		p.client.Log.Warn("Unable to disconnect revoked GitHub account", "user_id", info.UserID, "error", err.Error())
+		return
+	}
 	p.CreateBotDMPost(info.UserID, "Your Github account was disconnected due to an invalid or revoked authorization token. Reconnect your account using the `/github connect` command.", "custom_git_revoked_token")
 }
 

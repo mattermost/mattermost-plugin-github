@@ -725,7 +725,10 @@ func (p *Plugin) handleUnsubscribe(_ *plugin.Context, args *model.CommandArgs, p
 }
 
 func (p *Plugin) handleDisconnect(_ *plugin.Context, args *model.CommandArgs, _ []string, _ *GitHubUserInfo) string {
-	p.disconnectGitHubAccount(args.UserId)
+	if err := p.disconnectGitHubAccount(args.UserId); err != nil {
+		p.client.Log.Warn("Failed to disconnect GitHub account", "user_id", args.UserId, "error", err.Error())
+		return "Unable to disconnect your GitHub account. Please try again."
+	}
 	return "Disconnected your GitHub account."
 }
 
@@ -826,7 +829,7 @@ func (p *Plugin) handleSettings(_ *plugin.Context, _ *model.CommandArgs, paramet
 		}
 	}
 
-	err := p.storeGitHubUserInfo(userInfo, p.getConfiguration().EncryptionKey)
+	err := p.updateGitHubUserPreferences(userInfo, func(current *GitHubUserInfo) { current.Settings = userInfo.Settings })
 	if err != nil {
 		p.client.Log.Warn("Failed to store github user info", "error", err.Error())
 		return "Failed to store settings"
@@ -1112,8 +1115,7 @@ func (p *Plugin) ExecuteCommand(c *plugin.Context, args *model.CommandArgs) (*mo
 	}
 
 	if action == "disconnect" {
-		p.disconnectGitHubAccount(args.UserId)
-		p.postCommandResponse(args, "Disconnected your GitHub account.")
+		p.postCommandResponse(args, p.handleDisconnect(nil, args, nil, nil))
 		return &model.CommandResponse{}, nil
 	}
 
