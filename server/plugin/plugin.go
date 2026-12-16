@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -106,6 +107,8 @@ type Plugin struct {
 	oauthBroker   *OAuthBroker
 
 	slaDigestCancel context.CancelFunc
+
+	eventBus eventBusState
 
 	emojiMap map[string]string
 }
@@ -322,10 +325,13 @@ func (p *Plugin) OnActivate() error {
 	p.slaDigestCancel = cancel
 	go p.runSLADigestScheduler(ctx)
 
+	p.startEventBus()
+
 	return nil
 }
 
 func (p *Plugin) OnDeactivate() error {
+	p.stopEventBus()
 	if p.slaDigestCancel != nil {
 		p.slaDigestCancel()
 	}
@@ -509,12 +515,14 @@ func (p *Plugin) OnPluginClusterEvent(c *plugin.Context, ev model.PluginClusterE
 	p.HandleClusterEvent(ev)
 }
 
-// registerChimeraURL fetches the Chimera URL from server settings or env var and sets it in the plugin object.
+// chimeraURLEnvVar is the environment override of PluginSettings.ChimeraOAuthProxyURL. Server 12
+// dropped that setting from model.Config, so plugins can no longer read it through GetConfig; plugin
+// processes inherit the server's environment.
+const chimeraURLEnvVar = "MM_PLUGINSETTINGS_CHIMERAOAUTHPROXYURL"
+
+// registerChimeraURL reads the Chimera URL from the server's environment and sets it in the plugin object.
 func (p *Plugin) registerChimeraURL() {
-	chimeraURLSetting := p.client.Configuration.GetConfig().PluginSettings.ChimeraOAuthProxyURL
-	if chimeraURLSetting != nil {
-		p.chimeraURL = *chimeraURLSetting
-	}
+	p.chimeraURL = strings.TrimSpace(os.Getenv(chimeraURLEnvVar))
 }
 
 func (p *Plugin) MessageWillBePosted(c *plugin.Context, post *model.Post) (*model.Post, string) {
@@ -796,6 +804,8 @@ func (p *Plugin) disconnectGitHubAccount(userID string) {
 		nil,
 		&model.WebsocketBroadcast{UserId: userID},
 	)
+
+	p.emitAccountEvent(eventAccountDisconnected, userID, userInfo.GitHubUsername)
 }
 
 // reEncryptUserData re-encrypts all connected users' access tokens when
@@ -944,6 +954,8 @@ func (p *Plugin) forceDisconnectUser(userID, githubUsername string) {
 		nil,
 		&model.WebsocketBroadcast{UserId: userID},
 	)
+
+	p.emitAccountEvent(eventAccountDisconnected, userID, githubUsername)
 
 	p.CreateBotDMPost(userID,
 		"Your GitHub connection has been reset due to a change in the plugin configuration. Please reconnect your account using `/github connect`.",

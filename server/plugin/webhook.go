@@ -349,6 +349,9 @@ func (p *Plugin) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Emitted before the handler so that a failing handler can't suppress the event.
+	p.emitWebhookEvent(event, r.Header.Get("X-GitHub-Delivery"))
+
 	handler()
 }
 

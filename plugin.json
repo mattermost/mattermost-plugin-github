@@ -177,6 +177,19 @@
                 "display_name": "Digest service user (Mattermost username):",
                 "type": "text",
                 "help_text": "Optional. Mattermost @username whose GitHub connection runs the overdue review digest (org-wide GraphQL and team lookups). Use a stable account that will stay connected to GitHub, e.g. a team lead or bot user. When empty, the plugin uses the lexicographically-first connected user, which can be hard to predict."
+            },
+            {
+                "key": "EventBusTrustedPluginIds",
+                "display_name": "Plugin event bus: trusted plugins:",
+                "type": "text",
+                "default": "com.mattermost.weave",
+                "help_text": "Comma-separated plugin IDs allowed to call GitHub actions through the plugin event bus and, when private repositories are enabled, to receive GitHub events. Leave empty to expose no actions."
+            },
+            {
+                "key": "EventBusServiceUsername",
+                "display_name": "Plugin event bus: service user (Mattermost username):",
+                "type": "text",
+                "help_text": "Optional. Mattermost @username whose GitHub connection runs actions called by trusted plugins when the acting user is a plugin bot or has not connected GitHub. When empty, such calls are refused. Actions run with this account's GitHub permissions."
             }
         ],
         "footer": "* To report an issue, make a suggestion or a contribution, [check the repository](https://github.com/mattermost/mattermost-plugin-github)."

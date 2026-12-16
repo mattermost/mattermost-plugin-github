@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,6 +56,12 @@ type Configuration struct {
 	// DigestServiceUsername is the Mattermost username whose GitHub connection runs the overdue review digest.
 	// When empty, the plugin falls back to the lexicographically-first connected user.
 	DigestServiceUsername string `json:"digestserviceusername"`
+	// EventBusTrustedPluginIds lists, comma-separated, the plugins allowed to call actions and to
+	// see events about private repositories.
+	EventBusTrustedPluginIds string `json:"eventbustrustedpluginids"`
+	// EventBusServiceUsername is the Mattermost username whose GitHub connection runs actions for
+	// trusted callers that don't act as a connected user.
+	EventBusServiceUsername string `json:"eventbusserviceusername"`
 }
 
 func (c *Configuration) ToMap() (map[string]any, error) {
@@ -115,6 +122,7 @@ func (c *Configuration) sanitize() {
 	c.EnterpriseUploadURL = strings.TrimRight(c.EnterpriseUploadURL, "/")
 	c.OverdueReviewsChannelID = strings.TrimSpace(c.OverdueReviewsChannelID)
 	c.DigestServiceUsername = strings.TrimSpace(c.DigestServiceUsername)
+	c.EventBusServiceUsername = strings.TrimPrefix(strings.TrimSpace(c.EventBusServiceUsername), "@")
 	if c.ReviewTargetDays < 0 {
 		c.ReviewTargetDays = 0
 	}
@@ -248,6 +256,11 @@ func (p *Plugin) OnConfigurationChange() error {
 
 	p.setConfiguration(configuration)
 
+	// Also picks up the event bus being enabled at runtime and settings that change descriptors.
+	if p.eventBus.activated.Load() {
+		p.registerEventBus()
+	}
+
 	command, err := p.getCommand(configuration)
 	if err != nil {
 		return errors.Wrap(err, "failed to get command")
@@ -285,6 +298,23 @@ func generateSecret() (string, error) {
 	s = s[:32]
 
 	return s, nil
+}
+
+// eventBusTrustedPlugins returns the valid, distinct plugin IDs of EventBusTrustedPluginIds.
+func (c *Configuration) eventBusTrustedPlugins() []string {
+	var trusted []string
+	for _, id := range strings.FieldsFunc(c.EventBusTrustedPluginIds, func(r rune) bool {
+		return r == ',' || r == '\n' || r == ' ' || r == '\t' || r == '\r'
+	}) {
+		if model.IsValidPluginId(id) && !slices.Contains(trusted, id) {
+			trusted = append(trusted, id)
+		}
+	}
+	return trusted
+}
+
+func (c *Configuration) isEventBusTrustedPlugin(pluginID string) bool {
+	return pluginID != "" && slices.Contains(c.eventBusTrustedPlugins(), pluginID)
 }
 
 func (c *Configuration) getOrganizations() []string {
