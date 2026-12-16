@@ -58,6 +58,21 @@ func TestFixGithubNotificationSubjectURL(t *testing.T) {
 		{Text: "https://enterprise.github.com/api/v3/jwilander/mattermost-webapp/pull/123", Expected: "https://enterprise.github.com/jwilander/mattermost-webapp/pull/123"},
 		{Text: "https://api.github.com/repos/mattermost/mattermost-server/commits/cc6c385d3e8903546fc6fc856bf468ad09b70913", Expected: "https://github.com/mattermost/mattermost-server/commit/cc6c385d3e8903546fc6fc856bf468ad09b70913"},
 		{Text: "https://api.github.com/repos/user/rate_my_cakes/issues/comments/655139214", Expected: "https://github.com/user/rate_my_cakes/issues/4#issuecomment-655139214", IssueNum: "4"},
+		{Text: "https://api.github.com/repos/mattermost/mattermost-plugin-incident-response/comments/42623107", Expected: "https://github.com/mattermost/mattermost-plugin-incident-response/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
+		{Text: "https://enterprise.github.com/api/v3/repos/mattermost/mattermost-plugin-incident-response/comments/42623107", Expected: "https://enterprise.github.com/mattermost/mattermost-plugin-incident-response/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
+		{Text: "https://api.github.com/repos/mattermost/mattermost-plugin-github/pulls/comments/203001043", Expected: "https://github.com/mattermost/mattermost-plugin-github/pull/2#discussion_r203001043", IssueNum: "2"},
+		{Text: "https://api.github.com/repos/user/comments/issues/4", Expected: "https://github.com/user/comments/issues/4", IssueNum: "4"},
+		{Text: "https://api.github.com/repos/user/issues/comments/42623107", Expected: "https://github.com/user/issues/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/r/issues/comments/9", Expected: "https://ghe.example.com/github/o/r/issues/4#issuecomment-9", IssueNum: "4"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/r/pulls/comments/203001043", Expected: "https://ghe.example.com/github/o/r/pull/2#discussion_r203001043", IssueNum: "2"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/r/comments/42623107", Expected: "https://ghe.example.com/github/o/r/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
+		{Text: "https://ghe.example.com/sub/github/api/v3/repos/o/r/comments/42623107", Expected: "https://ghe.example.com/sub/github/o/r/commit/0a1b4c94837f9e821080d2918c873c524c792dfd#commitcomment-42623107", IssueNum: "0a1b4c94837f9e821080d2918c873c524c792dfd"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/issues/comments/9", Expected: "https://ghe.example.com/github/o/issues/commit/abc#commitcomment-9", IssueNum: "abc"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/issues/issues/comments/9", Expected: "https://ghe.example.com/github/o/issues/issues/4#issuecomment-9", IssueNum: "4"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/issues/pulls/comments/9", Expected: "https://ghe.example.com/github/o/issues/pull/2#discussion_r9", IssueNum: "2"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/pull/comments/9", Expected: "https://ghe.example.com/github/o/pull/commit/abc#commitcomment-9", IssueNum: "abc"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/pull/issues/comments/9", Expected: "https://ghe.example.com/github/o/pull/issues/4#issuecomment-9", IssueNum: "4"},
+		{Text: "https://ghe.example.com/github/api/v3/repos/o/pull/pulls/comments/9", Expected: "https://ghe.example.com/github/o/pull/pull/2#discussion_r9", IssueNum: "2"},
 	}
 
 	for _, tc := range tcs {
