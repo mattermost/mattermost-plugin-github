@@ -764,8 +764,8 @@ func (p *Plugin) getWorkflowRunAction(ctx context.Context, identity *actionIdent
 	if err := p.callGitHub(identity, func() error {
 		var err error
 		jobs, _, err = client.Actions.ListWorkflowJobs(ctx, owner, repo, runID, &github.ListWorkflowJobsOptions{
-			Filter:      "latest",
-			ListOptions: github.ListOptions{PerPage: 100},
+			Filter:  "latest",
+			PerPage: 100,
 		})
 		return err
 	}); err != nil {

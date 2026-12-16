@@ -193,7 +193,7 @@ func (w *webhookSetup) ensure(owner, repo string, allowUnverified bool) (*webhoo
 		}
 		edit := &github.Hook{
 			Events: append(slices.Clone(st.Hook.Events), st.MissingEvents...),
-			Active: github.Bool(true),
+			Active: new(true),
 		}
 		var updated *github.Hook
 		if err := w.call(func() error {
@@ -225,7 +225,7 @@ func (w *webhookSetup) ensure(owner, repo string, allowUnverified bool) (*webhoo
 			"secret":       w.secret,
 			"url":          w.hookURL,
 		},
-		Active: github.Bool(true),
+		Active: new(true),
 	}
 	var created *github.Hook
 	if err := w.call(func() error {

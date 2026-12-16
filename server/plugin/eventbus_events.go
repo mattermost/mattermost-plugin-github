@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/google/go-github/v54/github"
@@ -136,47 +137,66 @@ func (d busEventDef) descriptor(privateReposEnabled bool, trusted []string) mode
 
 var busEvents = []busEventDef{
 	{Name: eventPullRequestOpened, Group: busGroupPullRequests, Label: "Pull request opened", Version: 1, Webhook: true, Fields: pullRequestFields},
-	{Name: eventPullRequestClosed, Group: busGroupPullRequests, Label: "Pull request closed", Version: 1, Webhook: true,
-		Fields: append(append([]model.EventField{}, pullRequestFields...), boolField("merged", "Merged", "True when the pull request was merged."))},
+	{
+		Name: eventPullRequestClosed, Group: busGroupPullRequests, Label: "Pull request closed", Version: 1, Webhook: true,
+		Fields: append(append([]model.EventField{}, pullRequestFields...), boolField("merged", "Merged", "True when the pull request was merged.")),
+	},
 	{Name: eventPullRequestReopened, Group: busGroupPullRequests, Label: "Pull request reopened", Version: 1, Webhook: true, Fields: pullRequestFields},
 	{Name: eventPullRequestReadyForReview, Group: busGroupPullRequests, Label: "Pull request ready for review", Version: 1, Webhook: true, Fields: pullRequestFields},
-	{Name: eventPullRequestReviewRequested, Group: busGroupPullRequests, Label: "Pull request review requested", Version: 1, Webhook: true,
+	{
+		Name: eventPullRequestReviewRequested, Group: busGroupPullRequests, Label: "Pull request review requested", Version: 1, Webhook: true,
 		Fields: append(append([]model.EventField{}, pullRequestFields...),
 			textField("reviewer_login", "Reviewer", "GitHub login of the requested reviewer, unless a team was requested."),
 			idField("reviewer_user_id", "Reviewer (Mattermost)", "Mattermost user connected to the reviewer's GitHub account, when known."),
 			textField("team_slug", "Team", "Slug of the requested team, when a team was requested."),
-		)},
-	{Name: eventPullRequestLabeled, Group: busGroupPullRequests, Label: "Pull request labeled", Version: 1, Webhook: true,
-		Fields: append(append([]model.EventField{}, pullRequestFields...), textField("label", "Label", "Name of the added label."))},
-	{Name: eventPullRequestReviewSubmitted, Group: busGroupPullRequests, Label: "Pull request review submitted", Version: 1, Webhook: true,
+		),
+	},
+	{
+		Name: eventPullRequestLabeled, Group: busGroupPullRequests, Label: "Pull request labeled", Version: 1, Webhook: true,
+		Fields: append(append([]model.EventField{}, pullRequestFields...), textField("label", "Label", "Name of the added label.")),
+	},
+	{
+		Name: eventPullRequestReviewSubmitted, Group: busGroupPullRequests, Label: "Pull request review submitted", Version: 1, Webhook: true,
 		Fields: []model.EventField{
 			fieldNumber,
 			fieldAuthorLogin,
 			intField("review_id", "Review ID", "GitHub review ID."),
 			textField("state", "State", "approved, changes_requested or commented."),
-		}},
-	{Name: eventPullRequestReviewComment, Group: busGroupPullRequests, Label: "Pull request review comment created", Version: 1, Webhook: true,
+		},
+	},
+	{
+		Name: eventPullRequestReviewComment, Group: busGroupPullRequests, Label: "Pull request review comment created", Version: 1, Webhook: true,
 		Fields: []model.EventField{
 			fieldNumber,
 			fieldCommentID,
 			intField("in_reply_to_id", "In reply to", "ID of the review comment this replies to, or 0."),
-		}},
+		},
+	},
 	{Name: eventIssueOpened, Group: busGroupIssues, Label: "Issue opened", Version: 1, Webhook: true, Fields: []model.EventField{fieldNumber, fieldAuthorLogin}},
-	{Name: eventIssueClosed, Group: busGroupIssues, Label: "Issue closed", Version: 1, Webhook: true,
-		Fields: []model.EventField{fieldNumber, fieldAuthorLogin, textField("state_reason", "Reason", "completed or not_planned.")}},
+	{
+		Name: eventIssueClosed, Group: busGroupIssues, Label: "Issue closed", Version: 1, Webhook: true,
+		Fields: []model.EventField{fieldNumber, fieldAuthorLogin, textField("state_reason", "Reason", "completed or not_planned.")},
+	},
 	{Name: eventIssueReopened, Group: busGroupIssues, Label: "Issue reopened", Version: 1, Webhook: true, Fields: []model.EventField{fieldNumber, fieldAuthorLogin}},
-	{Name: eventIssueAssigned, Group: busGroupIssues, Label: "Issue assigned", Version: 1, Webhook: true,
+	{
+		Name: eventIssueAssigned, Group: busGroupIssues, Label: "Issue assigned", Version: 1, Webhook: true,
 		Fields: []model.EventField{
 			fieldNumber,
 			fieldAuthorLogin,
 			textField("assignee_login", "Assignee", "GitHub login of the added assignee."),
 			idField("assignee_user_id", "Assignee (Mattermost)", "Mattermost user connected to the assignee's GitHub account, when known."),
-		}},
-	{Name: eventIssueLabeled, Group: busGroupIssues, Label: "Issue labeled", Version: 1, Webhook: true,
-		Fields: []model.EventField{fieldNumber, fieldAuthorLogin, textField("label", "Label", "Name of the added label.")}},
-	{Name: eventIssueCommentCreated, Group: busGroupIssues, Label: "Issue or pull request comment created", Version: 1, Webhook: true,
-		Fields: []model.EventField{fieldNumber, fieldCommentID, boolField("is_pull_request", "On a pull request", "True when the comment is on a pull request.")}},
-	{Name: eventPush, Group: busGroupRepository, Label: "Push", Version: 1, Webhook: true,
+		},
+	},
+	{
+		Name: eventIssueLabeled, Group: busGroupIssues, Label: "Issue labeled", Version: 1, Webhook: true,
+		Fields: []model.EventField{fieldNumber, fieldAuthorLogin, textField("label", "Label", "Name of the added label.")},
+	},
+	{
+		Name: eventIssueCommentCreated, Group: busGroupIssues, Label: "Issue or pull request comment created", Version: 1, Webhook: true,
+		Fields: []model.EventField{fieldNumber, fieldCommentID, boolField("is_pull_request", "On a pull request", "True when the comment is on a pull request.")},
+	},
+	{
+		Name: eventPush, Group: busGroupRepository, Label: "Push", Version: 1, Webhook: true,
 		Fields: []model.EventField{
 			fieldRef,
 			textField("before", "Before", "Commit SHA the ref pointed to before the push."),
@@ -185,18 +205,26 @@ var busEvents = []busEventDef{
 			boolField("forced", "Forced", "True for a force push."),
 			boolField("created", "Created", "True when the push created the ref."),
 			boolField("deleted", "Deleted", "True when the push deleted the ref."),
-		}},
-	{Name: eventRefCreated, Group: busGroupRepository, Label: "Branch or tag created", Version: 1, Webhook: true,
-		Fields: []model.EventField{textField("ref_type", "Ref type", "branch or tag."), fieldRef}},
-	{Name: eventRefDeleted, Group: busGroupRepository, Label: "Branch or tag deleted", Version: 1, Webhook: true,
-		Fields: []model.EventField{textField("ref_type", "Ref type", "branch or tag."), fieldRef}},
-	{Name: eventReleasePublished, Group: busGroupRepository, Label: "Release published", Version: 1, Webhook: true,
+		},
+	},
+	{
+		Name: eventRefCreated, Group: busGroupRepository, Label: "Branch or tag created", Version: 1, Webhook: true,
+		Fields: []model.EventField{textField("ref_type", "Ref type", "branch or tag."), fieldRef},
+	},
+	{
+		Name: eventRefDeleted, Group: busGroupRepository, Label: "Branch or tag deleted", Version: 1, Webhook: true,
+		Fields: []model.EventField{textField("ref_type", "Ref type", "branch or tag."), fieldRef},
+	},
+	{
+		Name: eventReleasePublished, Group: busGroupRepository, Label: "Release published", Version: 1, Webhook: true,
 		Fields: []model.EventField{
 			intField("release_id", "Release ID", "GitHub release ID."),
 			textField("tag", "Tag", "Tag name of the release."),
 			boolField("prerelease", "Prerelease", "True for a prerelease."),
-		}},
-	{Name: eventWorkflowRunCompleted, Group: busGroupWorkflows, Label: "Workflow run completed", Version: 1, Webhook: true,
+		},
+	},
+	{
+		Name: eventWorkflowRunCompleted, Group: busGroupWorkflows, Label: "Workflow run completed", Version: 1, Webhook: true,
 		Fields: []model.EventField{
 			intField("run_id", "Run ID", "Workflow run ID; fetch it with get_workflow_run."),
 			intField("workflow_id", "Workflow ID", "Workflow ID."),
@@ -205,20 +233,27 @@ var busEvents = []busEventDef{
 			textField("head_sha", "Commit", "Commit SHA the run ran on."),
 			intField("run_attempt", "Attempt", "Attempt number of the run."),
 			textField("trigger_event", "Trigger", "GitHub event that started the run, such as push or pull_request."),
-		}},
+		},
+	},
 	{Name: eventDiscussionCreated, Group: busGroupDiscussions, Label: "Discussion created", Version: 1, Webhook: true, Fields: []model.EventField{fieldNumber}},
-	{Name: eventDiscussionCommentCreated, Group: busGroupDiscussions, Label: "Discussion comment created", Version: 1, Webhook: true,
-		Fields: []model.EventField{fieldNumber, fieldCommentID}},
-	{Name: eventAccountConnected, Group: busGroupAccounts, Label: "GitHub account connected", Version: 1,
+	{
+		Name: eventDiscussionCommentCreated, Group: busGroupDiscussions, Label: "Discussion comment created", Version: 1, Webhook: true,
+		Fields: []model.EventField{fieldNumber, fieldCommentID},
+	},
+	{
+		Name: eventAccountConnected, Group: busGroupAccounts, Label: "GitHub account connected", Version: 1,
 		Fields: []model.EventField{
 			idField("user_id", "User", "Mattermost user who connected a GitHub account."),
 			textField("github_login", "GitHub login", "Login of the connected GitHub account."),
-		}},
-	{Name: eventAccountDisconnected, Group: busGroupAccounts, Label: "GitHub account disconnected", Version: 1,
+		},
+	},
+	{
+		Name: eventAccountDisconnected, Group: busGroupAccounts, Label: "GitHub account disconnected", Version: 1,
 		Fields: []model.EventField{
 			idField("user_id", "User", "Mattermost user whose GitHub account was disconnected."),
 			textField("github_login", "GitHub login", "Login of the disconnected GitHub account, when known."),
-		}},
+		},
+	},
 }
 
 // mappedEvent is a webhook translated into a bus event, before the plugin adds the shared fields.
@@ -457,9 +492,7 @@ func (p *Plugin) emitWebhookEvent(event any, deliveryID string) {
 	}
 
 	userFields := map[string]string{"sender_user_id": senderLogin}
-	for key, login := range m.userFields {
-		userFields[key] = login
-	}
+	maps.Copy(userFields, m.userFields)
 	for key, login := range userFields {
 		if login == "" {
 			continue
