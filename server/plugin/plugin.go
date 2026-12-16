@@ -108,6 +108,8 @@ type Plugin struct {
 
 	slaDigestCancel context.CancelFunc
 
+	eventBus eventBusState
+
 	emojiMap map[string]string
 }
 
@@ -323,10 +325,13 @@ func (p *Plugin) OnActivate() error {
 	p.slaDigestCancel = cancel
 	go p.runSLADigestScheduler(ctx)
 
+	p.startEventBus()
+
 	return nil
 }
 
 func (p *Plugin) OnDeactivate() error {
+	p.stopEventBus()
 	if p.slaDigestCancel != nil {
 		p.slaDigestCancel()
 	}
@@ -799,6 +804,8 @@ func (p *Plugin) disconnectGitHubAccount(userID string) {
 		nil,
 		&model.WebsocketBroadcast{UserId: userID},
 	)
+
+	p.emitAccountEvent(eventAccountDisconnected, userID, userInfo.GitHubUsername)
 }
 
 // reEncryptUserData re-encrypts all connected users' access tokens when
@@ -947,6 +954,8 @@ func (p *Plugin) forceDisconnectUser(userID, githubUsername string) {
 		nil,
 		&model.WebsocketBroadcast{UserId: userID},
 	)
+
+	p.emitAccountEvent(eventAccountDisconnected, userID, githubUsername)
 
 	p.CreateBotDMPost(userID,
 		"Your GitHub connection has been reset due to a change in the plugin configuration. Please reconnect your account using `/github connect`.",

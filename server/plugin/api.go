@@ -526,6 +526,7 @@ func (p *Plugin) completeConnectUserToGitHub(c *Context, w http.ResponseWriter, 
 		&model.WebsocketBroadcast{UserId: state.UserID},
 	)
 
+	p.emitAccountEvent(eventAccountConnected, state.UserID, userInfo.GitHubUsername)
 
 	html := `
 			<!DOCTYPE html>
