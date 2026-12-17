@@ -916,6 +916,7 @@ func TestHandleSubscriptionsList(t *testing.T) {
 										ExcludeOrgMembers: true,
 										RenderStyle:       "compact",
 										ExcludeRepository: []string{"repoA", "repoB"},
+										ExcludeUsers:      []string{"codecov[bot]", "dependabot"},
 									},
 								},
 							},
@@ -925,7 +926,7 @@ func TestHandleSubscriptionsList(t *testing.T) {
 				}).Times(1)
 			},
 			assertions: func(t *testing.T, result string) {
-				expected := "### Subscriptions in this channel\n* `repo3` -  --exclude-org-member true,--render-style compact,--exclude repoA,repoB\n"
+				expected := "### Subscriptions in this channel\n* `repo3` -  --exclude-org-member true,--render-style compact,--exclude repoA,repoB,--exclude-users codecov[bot],dependabot\n"
 				assert.Equal(t, expected, result)
 			},
 		},

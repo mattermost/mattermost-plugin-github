@@ -427,6 +427,13 @@ func (p *Plugin) shouldDenyEventDueToNotOrgMember(user *github.User, subscriptio
 	return !p.isUserOrganizationMember(githubClient, user, info, p.getConfiguration().GitHubOrg)
 }
 
+func (p *Plugin) excludeConfigUser(user *github.User, subscription *Subscription) bool {
+	if user == nil {
+		return false
+	}
+	return subscription.ExcludedUser(user.GetLogin())
+}
+
 func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 	repo := event.GetRepo()
 
@@ -484,6 +491,10 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if p.excludeConfigUser(event.GetSender(), sub) {
 			continue
 		}
 
@@ -694,6 +705,10 @@ func (p *Plugin) postIssueEvent(event *github.IssuesEvent) {
 			continue
 		}
 
+		if p.excludeConfigUser(event.GetSender(), sub) {
+			continue
+		}
+
 		renderedMessage, err := renderTemplate(issueTemplate, GetEventWithRenderConfig(event, sub))
 		if err != nil {
 			p.client.Log.Warn("Failed to render template", "error", err.Error())
@@ -770,6 +785,10 @@ func (p *Plugin) postPushEvent(event *github.PushEvent) {
 			continue
 		}
 
+		if p.excludeConfigUser(event.GetSender(), sub) {
+			continue
+		}
+
 		post := p.makeBotPost(pushedCommitsMessage, "custom_git_push")
 
 		post.ChannelId = sub.ChannelID
@@ -808,6 +827,10 @@ func (p *Plugin) postCreateEvent(event *github.CreateEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if p.excludeConfigUser(event.GetSender(), sub) {
 			continue
 		}
 
@@ -854,6 +877,10 @@ func (p *Plugin) postDeleteEvent(event *github.DeleteEvent) {
 			continue
 		}
 
+		if p.excludeConfigUser(event.GetSender(), sub) {
+			continue
+		}
+
 		post := p.makeBotPost(newDeleteMessage, "custom_git_delete")
 		post.ChannelId = sub.ChannelID
 		if err = p.client.Post.CreatePost(post); err != nil {
@@ -896,6 +923,10 @@ func (p *Plugin) postIssueCommentEvent(event *github.IssueCommentEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if p.excludeConfigUser(event.GetSender(), sub) {
 			continue
 		}
 
@@ -1000,6 +1031,10 @@ func (p *Plugin) postPullRequestReviewEvent(event *github.PullRequestReviewEvent
 			continue
 		}
 
+		if p.excludeConfigUser(event.GetSender(), sub) {
+			continue
+		}
+
 		label := sub.Label()
 
 		contained := false
@@ -1055,6 +1090,10 @@ func (p *Plugin) postPullRequestReviewCommentEvent(event *github.PullRequestRevi
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if p.excludeConfigUser(event.GetSender(), sub) {
 			continue
 		}
 
@@ -1658,6 +1697,10 @@ func (p *Plugin) postStarEvent(event *github.StarEvent) {
 			continue
 		}
 
+		if p.excludeConfigUser(event.GetSender(), sub) {
+			continue
+		}
+
 		post := p.makeBotPost(newStarMessage, "custom_git_star")
 
 		post.ChannelId = sub.ChannelID
@@ -1744,6 +1787,10 @@ func (p *Plugin) postWorkflowRunEvent(event *github.WorkflowRunEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if p.excludeConfigUser(event.GetSender(), sub) {
 			continue
 		}
 
