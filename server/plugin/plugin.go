@@ -229,7 +229,17 @@ func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*
 	}
 	host := strings.ToLower(parsed.Hostname())
 	if host == "github.com" || host == "api.github.com" || host == "uploads.github.com" {
-		return github.NewClient(authenticatedClient), nil
+		client := github.NewClient(authenticatedClient)
+		if testOAuthServerURL != "" {
+			var err error
+			if client.BaseURL, err = url.Parse(testOAuthServerURL + "/api/"); err != nil {
+				return nil, err
+			}
+			if client.UploadURL, err = url.Parse(testOAuthServerURL + "/uploads/"); err != nil {
+				return nil, err
+			}
+		}
+		return client, nil
 	}
 
 	client, err := github.NewEnterpriseClient(baseURL, baseURL, authenticatedClient)
