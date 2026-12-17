@@ -208,7 +208,7 @@ func GetGitHubClient(token oauth2.Token, config *Configuration) (*github.Client,
 }
 
 func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*github.Client, error) {
-	if config.EnterpriseBaseURL == "" || config.EnterpriseUploadURL == "" {
+	if config.EnterpriseBaseURL == "" {
 		client := github.NewClient(authenticatedClient)
 		if testOAuthServerURL != "" {
 			var err error
@@ -221,19 +221,45 @@ func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*
 		}
 		return client, nil
 	}
-	baseURL, err := url.JoinPath(config.EnterpriseBaseURL, "api", "v3")
+
+	baseURL := strings.TrimSpace(config.EnterpriseBaseURL)
+	parsed, err := url.Parse(baseURL)
 	if err != nil {
 		return nil, err
 	}
+	host := strings.ToLower(parsed.Hostname())
+	if host == "github.com" || host == "api.github.com" || host == "uploads.github.com" {
+		client := github.NewClient(authenticatedClient)
+		if testOAuthServerURL != "" {
+			var err error
+			if client.BaseURL, err = url.Parse(testOAuthServerURL + "/api/"); err != nil {
+				return nil, err
+			}
+			if client.UploadURL, err = url.Parse(testOAuthServerURL + "/uploads/"); err != nil {
+				return nil, err
+			}
+		}
+		return client, nil
+	}
 
-	uploadURL, err := url.JoinPath(config.EnterpriseUploadURL, "api", "v3")
+	client, err := github.NewEnterpriseClient(baseURL, baseURL, authenticatedClient)
 	if err != nil {
 		return nil, err
 	}
-
-	client, err := github.NewEnterpriseClient(baseURL, uploadURL, authenticatedClient)
-	if err != nil {
-		return nil, err
+	// NewEnterpriseClient skips /api/v3 and /api/uploads suffixes for hosts starting
+	// with "api." or containing ".api.". For self-hosted GHE on such hostnames, the
+	// configured base URL is the site root, so ensure the expected API paths are present.
+	if parsed.Path == "" || parsed.Path == "/" {
+		if !strings.HasSuffix(client.BaseURL.Path, "/api/v3/") {
+			b := *client.BaseURL
+			b.Path = strings.TrimRight(b.Path, "/") + "/api/v3/"
+			client.BaseURL = &b
+		}
+		if !strings.HasSuffix(client.UploadURL.Path, "/api/uploads/") {
+			u := *client.UploadURL
+			u.Path = strings.TrimRight(u.Path, "/") + "/api/uploads/"
+			client.UploadURL = &u
+		}
 	}
 
 	return client, nil

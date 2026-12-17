@@ -37,7 +37,6 @@ type Configuration struct {
 	ConnectToPrivateByDefault      bool   `json:"connecttoprivatebydefault"`
 	EncryptionKey                  string `json:"encryptionkey"`
 	EnterpriseBaseURL              string `json:"enterprisebaseurl"`
-	EnterpriseUploadURL            string `json:"enterpriseuploadurl"`
 	EnableCodePreview              string `json:"enablecodepreview"`
 	EnableWebhookEventLogging      bool   `json:"enablewebhookeventlogging"`
 	UsePreregisteredApplication    bool   `json:"usepreregisteredapplication"`
@@ -111,8 +110,7 @@ func (c *Configuration) getBaseURL() string {
 }
 
 func (c *Configuration) sanitize() {
-	c.EnterpriseBaseURL = strings.TrimRight(c.EnterpriseBaseURL, "/")
-	c.EnterpriseUploadURL = strings.TrimRight(c.EnterpriseUploadURL, "/")
+	c.EnterpriseBaseURL = strings.TrimRight(strings.TrimSpace(c.EnterpriseBaseURL), "/")
 	c.OverdueReviewsChannelID = strings.TrimSpace(c.OverdueReviewsChannelID)
 	c.DigestServiceUsername = strings.TrimSpace(c.DigestServiceUsername)
 	if c.ReviewTargetDays < 0 {
@@ -133,7 +131,7 @@ func (c *Configuration) IsOAuthConfigured() bool {
 
 // IsSASS return if SASS GitHub at https://github.com is used.
 func (c *Configuration) IsSASS() bool {
-	return c.EnterpriseBaseURL == "" && c.EnterpriseUploadURL == ""
+	return c.EnterpriseBaseURL == ""
 }
 
 func (c *Configuration) ClientConfiguration() map[string]any {
