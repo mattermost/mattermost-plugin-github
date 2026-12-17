@@ -1221,6 +1221,7 @@ func getAutocompleteData(config *Configuration) *model.AutocompleteData {
 	})
 
 	subscriptionsAdd.AddNamedTextArgument("exclude", "Comma separated list of the repositories to exclude getting the notifications. Only supported for subscriptions to an organization", "", `/[^,-\s]+(,[^,-\s]+)*/`, false)
+	subscriptionsAdd.AddNamedTextArgument("exclude-users", "Comma separated list of GitHub usernames to exclude from subscription notifications (e.g. --exclude-users codecov[bot],dependabot)", "", `/[^,-\s]+(,[^,-\s]+)*/`, false)
 
 	subscriptions.AddCommand(subscriptionsAdd)
 	subscriptionsDelete := model.NewAutocompleteData("delete", "[owner/repo]", "Unsubscribe the current channel from an organization or repository")
