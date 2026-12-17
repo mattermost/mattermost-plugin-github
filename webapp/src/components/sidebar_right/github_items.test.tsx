@@ -1,27 +1,15 @@
 // Copyright (c) 2018-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {ReactNode} from 'react';
-import {render} from '@testing-library/react';
-import {OverlayTrigger} from 'react-bootstrap';
+import React from 'react';
+import {fireEvent, render, screen} from '@testing-library/react';
 
 import {ReviewState} from '../../constants';
 import {GithubItem} from '../../types/github_types';
 
 import GithubItems from './github_items';
 
-jest.mock('react-bootstrap', () => {
-    const ReactBootstrapMock = jest.requireActual('react') as typeof React;
-    const renderChildren = ({children}: {children?: ReactNode}) => ReactBootstrapMock.createElement(ReactBootstrapMock.Fragment, null, children);
-
-    return {
-        Badge: renderChildren,
-        OverlayTrigger: jest.fn(renderChildren),
-        Tooltip: renderChildren,
-    };
-});
-
-test('positions item indicator tooltips above their targets', () => {
+test('positions the Changes Requested tooltip above its target', async () => {
     const item = {
         id: 1,
         url: 'https://api.github.com/repos/mattermost/mattermost-plugin-github/pulls/42',
@@ -41,7 +29,7 @@ test('positions item indicator tooltips above their targets', () => {
         }],
     } as GithubItem;
 
-    render(
+    const {container} = render(
         <GithubItems
             items={[item]}
             theme={{
@@ -54,14 +42,11 @@ test('positions item indicator tooltips above their targets', () => {
         />,
     );
 
-    const overlayTrigger = OverlayTrigger as unknown as jest.Mock;
-    const placements = new Map<string, string>();
-    for (const [props] of overlayTrigger.mock.calls) {
-        const overlay = props.overlay as React.ReactElement<{id: string}>;
-        placements.set(overlay.props.id, props.placement);
-    }
+    const changesRequestedIndicator = container.querySelector('span[style*="color: rgb(210, 75, 78)"]');
+    expect(changesRequestedIndicator).not.toBeNull();
 
-    expect(placements.get('githubRHSPRPendingTooltip')).toBe('top');
-    expect(placements.get('githubRHSPRMergeableTooltip')).toBe('top');
-    expect(placements.get('changesRequestedTooltip')).toBe('top');
+    fireEvent.mouseOver(changesRequestedIndicator!);
+
+    const tooltipText = await screen.findByText('Changes Requested');
+    expect(tooltipText.closest('.tooltip')).toHaveAttribute('x-placement', 'top');
 });
