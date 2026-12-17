@@ -208,7 +208,7 @@ func GetGitHubClient(token oauth2.Token, config *Configuration) (*github.Client,
 }
 
 func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*github.Client, error) {
-	if config.EnterpriseBaseURL == "" || config.EnterpriseUploadURL == "" {
+	if config.EnterpriseBaseURL == "" {
 		client := github.NewClient(authenticatedClient)
 		if testOAuthServerURL != "" {
 			var err error
@@ -221,17 +221,8 @@ func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*
 		}
 		return client, nil
 	}
-	baseURL, err := url.JoinPath(config.EnterpriseBaseURL, "api", "v3")
-	if err != nil {
-		return nil, err
-	}
 
-	uploadURL, err := url.JoinPath(config.EnterpriseUploadURL, "api", "v3")
-	if err != nil {
-		return nil, err
-	}
-
-	client, err := github.NewEnterpriseClient(baseURL, uploadURL, authenticatedClient)
+	client, err := github.NewEnterpriseClient(config.EnterpriseBaseURL, config.EnterpriseBaseURL, authenticatedClient)
 	if err != nil {
 		return nil, err
 	}

@@ -145,8 +145,8 @@ func TestPlugin_ServeHTTP(t *testing.T) {
 					EnablePrivateRepo:       false,
 					EncryptionKey:           "mockKey",
 					EnterpriseBaseURL:       "",
-					EnterpriseUploadURL:     "",
-					EnableCodePreview:       "disable",
+
+					EnableCodePreview: "disable",
 				})
 			p.initializeAPI()
 			p.SetAPI(&plugintest.API{})
