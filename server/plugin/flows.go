@@ -372,6 +372,7 @@ func (fm *FlowManager) stepEnterprise() flow.Step {
 						Name:        "base_url",
 						Type:        "text",
 						SubType:     "url",
+						Optional:    true,
 						Placeholder: "Enter Custom GitHub Enterprise URL",
 					},
 				},
