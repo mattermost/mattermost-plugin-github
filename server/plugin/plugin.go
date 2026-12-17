@@ -222,7 +222,17 @@ func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*
 		return client, nil
 	}
 
-	client, err := github.NewEnterpriseClient(config.EnterpriseBaseURL, config.EnterpriseBaseURL, authenticatedClient)
+	baseURL := strings.TrimSpace(config.EnterpriseBaseURL)
+	parsed, err := url.Parse(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if host == "github.com" || host == "api.github.com" || host == "uploads.github.com" {
+		return github.NewClient(authenticatedClient), nil
+	}
+
+	client, err := github.NewEnterpriseClient(baseURL, baseURL, authenticatedClient)
 	if err != nil {
 		return nil, err
 	}
