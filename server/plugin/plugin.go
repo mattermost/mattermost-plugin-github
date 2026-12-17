@@ -236,6 +236,21 @@ func getGitHubClient(authenticatedClient *http.Client, config *Configuration) (*
 	if err != nil {
 		return nil, err
 	}
+	// NewEnterpriseClient skips /api/v3 and /api/uploads suffixes for hosts starting
+	// with "api." or containing ".api.". For self-hosted GHE on such hostnames, the
+	// configured base URL is the site root, so ensure the expected API paths are present.
+	if parsed.Path == "" || parsed.Path == "/" {
+		if !strings.HasSuffix(client.BaseURL.Path, "/api/v3/") {
+			b := *client.BaseURL
+			b.Path = strings.TrimRight(b.Path, "/") + "/api/v3/"
+			client.BaseURL = &b
+		}
+		if !strings.HasSuffix(client.UploadURL.Path, "/api/uploads/") {
+			u := *client.UploadURL
+			u.Path = strings.TrimRight(u.Path, "/") + "/api/uploads/"
+			client.UploadURL = &u
+		}
+	}
 
 	return client, nil
 }
