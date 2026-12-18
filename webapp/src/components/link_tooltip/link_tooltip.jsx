@@ -5,7 +5,6 @@ import React, {useEffect, useMemo, useState} from 'react';
 import PropTypes from 'prop-types';
 import './tooltip.css';
 import {GitMergeIcon, GitPullRequestIcon, IssueClosedIcon, IssueOpenedIcon} from '@primer/octicons-react';
-import ReactMarkdown from 'react-markdown';
 
 import Client from '@/client';
 
@@ -132,6 +131,13 @@ export const LinkTooltip = ({href, connected, show, theme, enterpriseURL}) => {
             }
         }
 
+        let descriptionComponent = description;
+        const postUtils = window.PostUtils;
+        if (typeof postUtils?.formatText === 'function' && typeof postUtils?.messageHtmlToComponent === 'function') {
+            const formattedText = postUtils.formatText(description, {atMentions: true});
+            descriptionComponent = postUtils.messageHtmlToComponent(formattedText);
+        }
+
         return (
             <div className='github-tooltip'>
                 <div
@@ -175,20 +181,7 @@ export const LinkTooltip = ({href, connected, show, theme, enterpriseURL}) => {
                                 </p>
                             )}
                             <div className='markdown-text mt-1 mb-1'>
-                                <ReactMarkdown
-                                    components={{a: ({href: url, children, title}) => (
-                                        <a
-                                            href={url}
-                                            title={title}
-                                            target='_blank'
-                                            rel='noopener noreferrer'
-                                        >
-                                            {children}
-                                        </a>
-                                    )}}
-                                >
-                                    {description}
-                                </ReactMarkdown>
+                                {descriptionComponent}
                             </div>
 
                             {/* base <- head */}
