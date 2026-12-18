@@ -10,8 +10,6 @@ jest.mock('@/client', () => ({
     getPullRequest: jest.fn(),
 }));
 
-jest.mock('react-markdown', () => () => <div/>);
-
 const baseProps = {
     href: 'https://github.com/mattermost/mattermost-plugin-github/issues/1',
     connected: true,
@@ -25,6 +23,7 @@ const baseProps = {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    delete window.PostUtils;
 });
 
 test('LinkTooltip should fetch issue for github.com link', () => {
@@ -176,4 +175,63 @@ test('LinkTooltip should default to github.com for opened by link if no enterpri
 
     const link = screen.getByText('clouduser').closest('a');
     expect(link).toHaveAttribute('href', 'https://github.com/clouduser');
+});
+
+test('LinkTooltip should render the truncated description with PostUtils', async () => {
+    const formattedHtml = '<p><a href="https://example.com" target="_blank" rel="noreferrer">safe link</a></p>';
+    window.PostUtils = {
+        formatText: jest.fn(() => formattedHtml),
+        messageHtmlToComponent: jest.fn(() => (
+            <a
+                href='https://example.com'
+                target='_blank'
+                rel='noreferrer'
+            >
+                {'safe link'}
+            </a>
+        )),
+    };
+
+    const longBody = '**bold** [link](https://example.com) ' + 'x'.repeat(180);
+    Client.getIssue.mockResolvedValueOnce({
+        id: 1,
+        title: 'Test Issue',
+        body: longBody,
+        user: {
+            login: 'testuser',
+        },
+        state: 'open',
+        labels: [],
+        created_at: '2023-01-01T00:00:00Z',
+    });
+
+    render(<LinkTooltip {...baseProps}/>);
+
+    const link = await screen.findByText('safe link');
+    const expectedDescription = longBody.substring(0, 160).trim() + '...';
+    expect(window.PostUtils.formatText).toHaveBeenCalledWith(expectedDescription, {atMentions: true});
+    expect(window.PostUtils.messageHtmlToComponent).toHaveBeenCalledWith(formattedHtml);
+    expect(link).toHaveAttribute('href', 'https://example.com');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
+});
+
+test('LinkTooltip should fall back to plain escaped text when PostUtils is unavailable', async () => {
+    const body = '<img src=x onerror=alert(1)> **not bold**';
+    Client.getIssue.mockResolvedValueOnce({
+        id: 1,
+        title: 'Test Issue',
+        body,
+        user: {
+            login: 'testuser',
+        },
+        state: 'open',
+        labels: [],
+        created_at: '2023-01-01T00:00:00Z',
+    });
+
+    const {container} = render(<LinkTooltip {...baseProps}/>);
+
+    await waitFor(() => expect(screen.getByText(body)).toBeInTheDocument());
+    expect(container.querySelector('img')).not.toBeInTheDocument();
 });
