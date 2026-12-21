@@ -6,6 +6,39 @@
     "support_url": "https://github.com/mattermost/mattermost-plugin-github/issues",
     "icon_path": "assets/icon.svg",
     "min_server_version": "12.0.0",
+    "protocol_version": 2,
+    "runtime": "native",
+    "permissions": {
+        "api_scopes": [
+            "audit:write",
+            "bots:write",
+            "channels:read",
+            "channels:write",
+            "cluster:broadcast",
+            "commands:write",
+            "config:own",
+            "config:site",
+            "dialogs:write",
+            "kv:own",
+            "permissions:read",
+            "posts:read",
+            "posts:write",
+            "teams:read",
+            "users:read",
+            "users:write",
+            "websocket:write"
+        ],
+        "database_tier": "none"
+    },
+    "hooks": [
+        "OnConfigurationChange",
+        "OnDeactivate",
+        "ExecuteCommand",
+        "MessageWillBePosted",
+        "ReceiveReplicaEvent",
+        "GenerateSupportData",
+        "ServeHTTP"
+    ],
     "server": {
       "executables": {
           "linux-amd64": "server/dist/plugin-linux-amd64",
