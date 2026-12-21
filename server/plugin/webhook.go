@@ -1730,6 +1730,10 @@ func (p *Plugin) postWorkflowJobEvent(event *github.WorkflowJobEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		post := &model.Post{
 			UserId:    p.BotUserID,
 			Type:      "custom_git_workflow_job",
