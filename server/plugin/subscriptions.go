@@ -217,7 +217,7 @@ func (s *Subscription) ExcludedUser(sender string) bool {
 		return false
 	}
 	for _, u := range s.Flags.ExcludeUsers {
-		if strings.EqualFold(u, sender) {
+		if strings.EqualFold(u, sender) || strings.EqualFold(u+"[bot]", sender) {
 			return true
 		}
 	}
