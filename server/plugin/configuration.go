@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"strings"
 	"time"
@@ -111,6 +112,12 @@ func (c *Configuration) getBaseURL() string {
 
 func (c *Configuration) sanitize() {
 	c.EnterpriseBaseURL = strings.TrimRight(strings.TrimSpace(c.EnterpriseBaseURL), "/")
+	if u, err := url.Parse(c.EnterpriseBaseURL); err == nil {
+		switch strings.ToLower(u.Hostname()) {
+		case "github.com", "api.github.com", "uploads.github.com":
+			c.EnterpriseBaseURL = ""
+		}
+	}
 	c.OverdueReviewsChannelID = strings.TrimSpace(c.OverdueReviewsChannelID)
 	c.DigestServiceUsername = strings.TrimSpace(c.DigestServiceUsername)
 	if c.ReviewTargetDays < 0 {

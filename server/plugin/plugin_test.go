@@ -642,9 +642,10 @@ func TestGetGitHubClientWithTestServerURL(t *testing.T) {
 }
 
 func TestGetGitHubClientEnterpriseBaseURL(t *testing.T) {
-	githubDotCom, err := getGitHubClient(http.DefaultClient, &Configuration{EnterpriseBaseURL: "https://github.com"})
-	require.NoError(t, err)
-	require.Equal(t, "https://api.github.com/", githubDotCom.BaseURL.String())
+	cfg := &Configuration{EnterpriseBaseURL: "https://github.com"}
+	cfg.sanitize()
+	require.Empty(t, cfg.EnterpriseBaseURL)
+	require.True(t, cfg.IsSASS())
 
 	apiHost, err := getGitHubClient(http.DefaultClient, &Configuration{EnterpriseBaseURL: "https://api.ghe.example.com"})
 	require.NoError(t, err)
