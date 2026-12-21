@@ -311,6 +311,61 @@ func TestPostIssueCommentEvent(t *testing.T) {
 	}
 }
 
+func TestPostIssueCommentEventExcludedUser(t *testing.T) {
+	event := GetMockIssueCommentEvent(actionCreated, "mockBody", "excluded-bot[bot]")
+	tests := []struct {
+		name          string
+		subscriptions map[string][]*Subscription
+		wantPosts     int
+	}{
+		{
+			name: "excluded sender is skipped",
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {{
+					ChannelID:  "channel1",
+					CreatorID:  "user1",
+					Features:   Features("issue_comments"),
+					Flags:      SubscriptionFlags{ExcludeUsers: []string{"excluded-bot"}},
+					Repository: MockOrgRepo,
+				}},
+			},
+			wantPosts: 0,
+		},
+		{
+			name: "other sender still posts",
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {{
+					ChannelID:  "channel1",
+					CreatorID:  "user1",
+					Features:   Features("issue_comments"),
+					Flags:      SubscriptionFlags{ExcludeUsers: []string{"someone-else"}},
+					Repository: MockOrgRepo,
+				}},
+			},
+			wantPosts: 1,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mockKVStore, mockAPI, _, _, _ := GetTestSetup(t)
+			p := getPluginTest(mockAPI, mockKVStore)
+
+			mockKVStore.EXPECT().Get(SubscriptionsKey, mock.MatchedBy(func(val any) bool {
+				_, ok := val.(**Subscriptions)
+				return ok
+			})).DoAndReturn(setupMockSubscriptions(tc.subscriptions)).Times(1)
+			if tc.wantPosts > 0 {
+				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(tc.wantPosts)
+			}
+
+			p.postIssueCommentEvent(event)
+
+			mockAPI.AssertExpectations(t)
+		})
+	}
+}
+
 func TestSenderMutedByReceiver(t *testing.T) {
 	tests := []struct {
 		name   string

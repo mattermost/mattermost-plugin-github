@@ -427,13 +427,6 @@ func (p *Plugin) shouldDenyEventDueToNotOrgMember(user *github.User, subscriptio
 	return !p.isUserOrganizationMember(githubClient, user, info, p.getConfiguration().GitHubOrg)
 }
 
-func (p *Plugin) excludeConfigUser(user *github.User, subscription *Subscription) bool {
-	if user == nil {
-		return false
-	}
-	return subscription.ExcludedUser(user.GetLogin())
-}
-
 func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 	repo := event.GetRepo()
 
@@ -494,7 +487,7 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -705,7 +698,7 @@ func (p *Plugin) postIssueEvent(event *github.IssuesEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -785,7 +778,7 @@ func (p *Plugin) postPushEvent(event *github.PushEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -830,7 +823,7 @@ func (p *Plugin) postCreateEvent(event *github.CreateEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -877,7 +870,7 @@ func (p *Plugin) postDeleteEvent(event *github.DeleteEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -926,7 +919,7 @@ func (p *Plugin) postIssueCommentEvent(event *github.IssueCommentEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1031,7 +1024,7 @@ func (p *Plugin) postPullRequestReviewEvent(event *github.PullRequestReviewEvent
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1093,7 +1086,7 @@ func (p *Plugin) postPullRequestReviewCommentEvent(event *github.PullRequestRevi
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1697,7 +1690,7 @@ func (p *Plugin) postStarEvent(event *github.StarEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1790,7 +1783,7 @@ func (p *Plugin) postWorkflowRunEvent(event *github.WorkflowRunEvent) {
 			continue
 		}
 
-		if p.excludeConfigUser(event.GetSender(), sub) {
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1838,6 +1831,10 @@ func (p *Plugin) postReleaseEvent(event *github.ReleaseEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		post := &model.Post{
 			UserId:    p.BotUserID,
 			Type:      "custom_git_release",
@@ -1871,6 +1868,10 @@ func (p *Plugin) postDiscussionEvent(event *github.DiscussionEvent) {
 		}
 
 		if p.excludeConfigOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1908,6 +1909,10 @@ func (p *Plugin) postDiscussionCommentEvent(event *github.DiscussionCommentEvent
 		}
 
 		if p.excludeConfigOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
