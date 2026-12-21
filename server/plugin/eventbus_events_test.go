@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/golang/mock/gomock"
 	"github.com/google/go-github/v54/github"
@@ -38,7 +40,13 @@ func testIssuesEvent(action string) *github.IssuesEvent {
 		Sender: testSender(),
 		Issue: &github.Issue{
 			Number:      new(5),
+			Title:       new("Crash on login"),
+			Body:        new("  Steps:\n1. Log in\n"),
+			HTMLURL:     new("https://github.com/Mattermost/Server/issues/5"),
 			User:        &github.User{Login: new("author")},
+			Labels:      []*github.Label{{Name: new("Bug")}, {Name: new("Triage")}},
+			Assignees:   []*github.User{{Login: new("assignee")}, {Login: new("helper")}},
+			Milestone:   &github.Milestone{Title: new("v10.0")},
 			StateReason: new("completed"),
 		},
 		Assignee: &github.User{Login: new("assignee")},
@@ -127,20 +135,29 @@ func TestEmitWebhookEventMappings(t *testing.T) {
 		},
 		{
 			name: "issue opened", event: testIssuesEvent("opened"), expected: eventIssueOpened,
-			fields: map[string]model.EventValue{"number": model.EventIntValue(5), "author_login": model.EventTextValue("author")},
+			fields: map[string]model.EventValue{
+				"number":       model.EventIntValue(5),
+				"author_login": model.EventTextValue("author"),
+				"title":        model.EventTextValue("Crash on login"),
+				"body":         model.EventTextValue("Steps:\n1. Log in"),
+				"html_url":     model.EventTextValue("https://github.com/Mattermost/Server/issues/5"),
+				"labels":       model.EventTextValue("Bug\nTriage"),
+				"assignees":    model.EventTextValue("assignee\nhelper"),
+				"milestone":    model.EventTextValue("v10.0"),
+			},
 		},
 		{
 			name: "issue closed", event: testIssuesEvent("closed"), expected: eventIssueClosed,
-			fields: map[string]model.EventValue{"state_reason": model.EventTextValue("completed")},
+			fields: map[string]model.EventValue{"state_reason": model.EventTextValue("completed"), "title": model.EventTextValue("Crash on login")},
 		},
-		{name: "issue reopened", event: testIssuesEvent("reopened"), expected: eventIssueReopened},
+		{name: "issue reopened", event: testIssuesEvent("reopened"), expected: eventIssueReopened, fields: map[string]model.EventValue{"title": model.EventTextValue("Crash on login")}},
 		{
 			name: "issue assigned", event: testIssuesEvent("assigned"), expected: eventIssueAssigned,
-			fields: map[string]model.EventValue{"assignee_login": model.EventTextValue("assignee")},
+			fields: map[string]model.EventValue{"assignee_login": model.EventTextValue("assignee"), "labels": model.EventTextValue("Bug\nTriage")},
 		},
 		{
 			name: "issue labeled", event: testIssuesEvent("labeled"), expected: eventIssueLabeled,
-			fields: map[string]model.EventValue{"label": model.EventTextValue("Bug")},
+			fields: map[string]model.EventValue{"label": model.EventTextValue("Bug"), "html_url": model.EventTextValue("https://github.com/Mattermost/Server/issues/5")},
 		},
 		{
 			name: "issue comment created", event: &github.IssueCommentEvent{
@@ -260,9 +277,44 @@ func TestEmitWebhookEventResolvesMattermostUsers(t *testing.T) {
 	payload := emits[0].payload
 	require.Equal(t, senderID, payload["sender_user_id"].Text)
 	require.Equal(t, assigneeID, payload["assignee_user_id"].Text)
+	require.NotContains(t, payload, "author_user_id")
 	require.True(t, payload["sender_is_bot"].Bool)
 	require.NotContains(t, payload, "delivery_id")
 	requireValidPayload(t, rec, emits[0])
+}
+
+func TestEmitIssueOpenedMetadata(t *testing.T) {
+	p, api := newBusTestPlugin(t, &Configuration{})
+	rec := expectEventBus(api)
+	expectEmits(api, rec, nil)
+	p.startEventBus()
+
+	authorID := model.NewId()
+	require.NoError(t, p.storeGitHubToUserIDMapping("author", authorID))
+
+	event := testIssuesEvent("opened")
+	event.Issue.Title = new(strings.Repeat("ü", model.EventTextMaxRunes+10))
+	event.Issue.Body = new(strings.Repeat("a", 5000))
+	event.Issue.Labels = []*github.Label{{Name: new(strings.Repeat("x", model.EventTextMaxRunes))}, {Name: new("Bug")}}
+	event.Issue.Assignees = nil
+	event.Issue.Milestone = nil
+	p.emitWebhookEvent(event, "")
+
+	emits := rec.emitted()
+	require.Len(t, emits, 1)
+	payload := emits[0].payload
+	requireValidPayload(t, rec, emits[0])
+
+	assert.Equal(t, authorID, payload["author_user_id"].Text)
+	title := payload["title"].Text
+	assert.Equal(t, model.EventTextMaxRunes, utf8.RuneCountInString(title))
+	assert.True(t, strings.HasSuffix(title, "…"))
+	body := payload["body"].Text
+	assert.Equal(t, model.EventTextMaxRunes, utf8.RuneCountInString(body))
+	assert.True(t, strings.HasSuffix(body, "…"))
+	assert.NotContains(t, payload, "labels", "a clipped label list would mislead filters")
+	assert.Equal(t, model.EventTextValue(""), payload["assignees"])
+	assert.NotContains(t, payload, "milestone")
 }
 
 func TestEmitWebhookEventHonorsOrgLock(t *testing.T) {

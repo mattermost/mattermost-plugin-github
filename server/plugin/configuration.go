@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -115,6 +116,42 @@ func (c *Configuration) getBaseURL() string {
 	}
 
 	return "https://github.com/"
+}
+
+// UnmarshalJSON accepts ReviewTargetDays as a number or a numeric string. Earlier manifests gave it
+// the string default "0", which servers stored as-is, and a decode error here would stop the plugin
+// from loading any configuration or registering its slash command.
+func (c *Configuration) UnmarshalJSON(data []byte) error {
+	type plainConfiguration Configuration
+	aux := struct {
+		*plainConfiguration
+		ReviewTargetDays json.RawMessage `json:"reviewtargetdays"`
+	}{plainConfiguration: (*plainConfiguration)(c)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	c.ReviewTargetDays = parseIntSetting(aux.ReviewTargetDays)
+	return nil
+}
+
+// parseIntSetting returns 0 for missing or unparseable values.
+func parseIntSetting(raw json.RawMessage) int {
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return 0
+	}
+	switch v := value.(type) {
+	case float64:
+		return int(v)
+	case string:
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil {
+			return 0
+		}
+		return n
+	default:
+		return 0
+	}
 }
 
 func (c *Configuration) sanitize() {

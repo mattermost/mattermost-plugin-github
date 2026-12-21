@@ -95,6 +95,24 @@ var webhookFields = []model.EventField{
 	textField("delivery_id", "Delivery ID", "GitHub webhook delivery ID, for deduplication."),
 }
 
+// issueFields describe the issue on every issue event. Event text is capped at 128 characters, so
+// automations that need the full body fetch it with get_issue.
+var issueFields = []model.EventField{
+	fieldNumber,
+	fieldAuthorLogin,
+	idField("author_user_id", "Author (Mattermost)", "Mattermost user connected to the author's GitHub account, when known."),
+	textField("title", "Title", "Issue title, shortened with … past 128 characters."),
+	textField("body", "Description", "Start of the issue description, shortened with … past 128 characters. Use get_issue for the full text."),
+	textField("html_url", "URL", "Link to the issue on GitHub; omitted when longer than 128 characters."),
+	textField("labels", "Labels", "Label names, one per line; omitted when longer than 128 characters."),
+	textField("assignees", "Assignees", "GitHub logins of the assignees, one per line; omitted when longer than 128 characters."),
+	textField("milestone", "Milestone", "Milestone title, when the issue has one."),
+}
+
+func withIssueFields(extra ...model.EventField) []model.EventField {
+	return append(append([]model.EventField{}, issueFields...), extra...)
+}
+
 var pullRequestFields = []model.EventField{
 	fieldNumber,
 	fieldAuthorLogin,
@@ -172,24 +190,22 @@ var busEvents = []busEventDef{
 			intField("in_reply_to_id", "In reply to", "ID of the review comment this replies to, or 0."),
 		},
 	},
-	{Name: eventIssueOpened, Group: busGroupIssues, Label: "Issue opened", Version: 1, Webhook: true, Fields: []model.EventField{fieldNumber, fieldAuthorLogin}},
+	{Name: eventIssueOpened, Group: busGroupIssues, Label: "Issue opened", Version: 1, Webhook: true, Fields: withIssueFields()},
 	{
 		Name: eventIssueClosed, Group: busGroupIssues, Label: "Issue closed", Version: 1, Webhook: true,
-		Fields: []model.EventField{fieldNumber, fieldAuthorLogin, textField("state_reason", "Reason", "completed or not_planned.")},
+		Fields: withIssueFields(textField("state_reason", "Reason", "completed or not_planned.")),
 	},
-	{Name: eventIssueReopened, Group: busGroupIssues, Label: "Issue reopened", Version: 1, Webhook: true, Fields: []model.EventField{fieldNumber, fieldAuthorLogin}},
+	{Name: eventIssueReopened, Group: busGroupIssues, Label: "Issue reopened", Version: 1, Webhook: true, Fields: withIssueFields()},
 	{
 		Name: eventIssueAssigned, Group: busGroupIssues, Label: "Issue assigned", Version: 1, Webhook: true,
-		Fields: []model.EventField{
-			fieldNumber,
-			fieldAuthorLogin,
+		Fields: withIssueFields(
 			textField("assignee_login", "Assignee", "GitHub login of the added assignee."),
 			idField("assignee_user_id", "Assignee (Mattermost)", "Mattermost user connected to the assignee's GitHub account, when known."),
-		},
+		),
 	},
 	{
 		Name: eventIssueLabeled, Group: busGroupIssues, Label: "Issue labeled", Version: 1, Webhook: true,
-		Fields: []model.EventField{fieldNumber, fieldAuthorLogin, textField("label", "Label", "Name of the added label.")},
+		Fields: withIssueFields(textField("label", "Label", "Name of the added label.")),
 	},
 	{
 		Name: eventIssueCommentCreated, Group: busGroupIssues, Label: "Issue or pull request comment created", Version: 1, Webhook: true,
@@ -433,13 +449,26 @@ func mapPullRequestEvent(e *github.PullRequestEvent) *mappedEvent {
 
 func mapIssuesEvent(e *github.IssuesEvent) *mappedEvent {
 	issue := e.GetIssue()
+	if issue == nil {
+		return nil
+	}
 	number := issue.GetNumber()
+	authorLogin := issue.GetUser().GetLogin()
 	fields := events.Fields{
 		"number":       events.Int(int64(number)),
-		"author_login": events.Text(issue.GetUser().GetLogin()),
+		"author_login": events.Text(authorLogin),
+		"title":        events.Text(truncateMessageAtRunes(issue.GetTitle(), model.EventTextMaxRunes, "…")),
+		"body":         events.Text(truncateMessageAtRunes(strings.TrimSpace(issue.GetBody()), model.EventTextMaxRunes, "…")),
+		"html_url":     events.Text(issue.GetHTMLURL()),
+		"labels":       events.Text(labelNames(issue.Labels)),
+		"assignees":    events.Text(userLogins(issue.Assignees)),
+	}
+	if milestone := issue.GetMilestone().GetTitle(); milestone != "" {
+		fields["milestone"] = events.Text(milestone)
 	}
 	m := newMappedEvent("", e.GetRepo().GetFullName(), e.GetSender(), fields)
 	m.originID = numberOrigin(number)
+	m.userFields = map[string]string{"author_user_id": authorLogin}
 
 	switch e.GetAction() {
 	case actionOpened:
@@ -453,7 +482,7 @@ func mapIssuesEvent(e *github.IssuesEvent) *mappedEvent {
 		m.name = eventIssueAssigned
 		login := e.GetAssignee().GetLogin()
 		fields["assignee_login"] = events.Text(login)
-		m.userFields = map[string]string{"assignee_user_id": login}
+		m.userFields["assignee_user_id"] = login
 		m.originID = assigneeOrigin(number, login)
 	case actionLabeled:
 		m.name = eventIssueLabeled
