@@ -5,6 +5,7 @@ package pluginv2
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/mattermost/mattermost-plugin-github/server/plugin"
 
+	"github.com/mattermost/mattermost/server/public/model"
 	sdk "github.com/mattermost/mattermost/server/public/pluginv2"
 	pb "github.com/mattermost/mattermost/server/public/pluginv2/proto/v2"
 	sdktest "github.com/mattermost/mattermost/server/public/pluginv2/testing"
@@ -107,9 +109,18 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	require.Empty(t, msgResp.RejectReason)
 	require.Empty(t, msgResp.ModifiedMessage)
 
-	require.NoError(t, cli.ReceiveReplicaEvent(context.Background(), &sdk.ReplicaEvent{
-		Topic: "oauth-complete", Payload: []byte(`{"user_id":"user-1"}`),
-	}))
+	for _, eventType := range []string{"ReactionHasBeenAdded", "ReactionHasBeenRemoved"} {
+		payload, marshalErr := json.Marshal(&model.Reaction{UserId: "user-1", PostId: eventType, EmojiName: "+1"})
+		require.NoError(t, marshalErr)
+		evResp, evErr := cli.DeliverEvent(context.Background(), &sdk.DeliverEventRequest{EventType: eventType, PayloadJSON: payload})
+		require.NoError(t, evErr)
+		require.True(t, evResp.Ack, evResp.ErrorMessage)
+	}
+	require.Len(t, fg.CallsFor("GetPost"), 2)
+
+	evResp, err := cli.DeliverEvent(context.Background(), &sdk.DeliverEventRequest{EventType: "ReactionHasBeenAdded", PayloadJSON: []byte("null")})
+	require.NoError(t, err)
+	require.False(t, evResp.Ack)
 
 	supResp, err := cli.GenerateSupportData(context.Background())
 	require.NoError(t, err)

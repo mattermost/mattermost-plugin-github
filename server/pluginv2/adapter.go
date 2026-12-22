@@ -123,9 +123,26 @@ func (a *Adapter) MessageWillBePosted(_ context.Context, req *sdk.MessageHookReq
 	return resp, nil
 }
 
-func (a *Adapter) ReceiveReplicaEvent(_ context.Context, ev *sdk.ReplicaEvent) error {
-	a.plugin.OnPluginClusterEvent(&mmplugin.Context{}, model.PluginClusterEvent{Id: ev.Topic, Data: ev.Payload})
-	return nil
+// DeliverEvent receives every asynchronous hook. Core names the event after the hook.
+func (a *Adapter) DeliverEvent(_ context.Context, req *sdk.DeliverEventRequest) (*sdk.DeliverEventResponse, error) {
+	var handle func(*mmplugin.Context, *model.Reaction)
+	switch req.EventType {
+	case "ReactionHasBeenAdded":
+		handle = a.plugin.ReactionHasBeenAdded
+	case "ReactionHasBeenRemoved":
+		handle = a.plugin.ReactionHasBeenRemoved
+	default:
+		return &sdk.DeliverEventResponse{Ack: true}, nil
+	}
+	var reaction *model.Reaction
+	if err := json.Unmarshal(req.PayloadJSON, &reaction); err != nil {
+		return &sdk.DeliverEventResponse{Ack: false, ErrorMessage: err.Error()}, nil
+	}
+	if reaction == nil {
+		return &sdk.DeliverEventResponse{Ack: false, ErrorMessage: req.EventType + " has no reaction"}, nil
+	}
+	handle(&mmplugin.Context{}, reaction)
+	return &sdk.DeliverEventResponse{Ack: true}, nil
 }
 
 func (a *Adapter) GenerateSupportData(_ context.Context) (*sdk.SupportDataResponse, error) {

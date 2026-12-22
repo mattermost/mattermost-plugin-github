@@ -30,15 +30,16 @@
         ],
         "declared_command_triggers": [
             "github"
-        ],
-        "database_tier": "none"
+        ]
     },
     "hooks": [
         "OnConfigurationChange",
         "OnDeactivate",
         "ExecuteCommand",
         "MessageWillBePosted",
-        "ReceiveReplicaEvent",
+        "DeliverEvent",
+        "ReactionHasBeenAdded",
+        "ReactionHasBeenRemoved",
         "GenerateSupportData",
         "ServeHTTP"
     ],
