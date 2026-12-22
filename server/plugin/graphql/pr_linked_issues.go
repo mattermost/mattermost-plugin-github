@@ -5,6 +5,7 @@ package graphql
 
 import (
 	"context"
+	"math"
 
 	"github.com/pkg/errors"
 	"github.com/shurcooL/githubv4"
@@ -37,11 +38,15 @@ type prClosingIssuesQuery struct {
 }
 
 func (c *Client) GetPRClosingIssues(ctx context.Context, owner, repo string, number int) ([]*PRLinkedIssue, error) {
+	if number < 0 || number > math.MaxInt32 {
+		return nil, errors.Errorf("invalid pull request number: %d", number)
+	}
+
 	var q prClosingIssuesQuery
 	params := map[string]any{
 		"owner":  githubv4.String(owner),
 		"name":   githubv4.String(repo),
-		"number": githubv4.Int(number),
+		"number": githubv4.Int(number), //nolint:gosec // bounds checked above
 	}
 	if err := c.executeQuery(ctx, &q, params); err != nil {
 		return nil, errors.Wrap(err, "failed to fetch PR closing issues")
