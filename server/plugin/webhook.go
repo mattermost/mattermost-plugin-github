@@ -441,7 +441,10 @@ func (p *Plugin) getPRLinkedIssuesForSubscription(sub *Subscription, owner, repo
 		return nil, errors.New("failed to create GraphQL client")
 	}
 
-	return client.GetPRClosingIssues(context.Background(), owner, repo, number)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	return client.GetPRClosingIssues(ctx, owner, repo, number)
 }
 
 func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
@@ -478,8 +481,8 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 	}
 
 	postedChannels := map[string]bool{}
-	var linkedIssues []*plugingraphql.PRLinkedIssue
-	linkedIssuesLoaded := false
+	linkedIssuesByCreator := map[string][]*plugingraphql.PRLinkedIssue{}
+	linkedIssuesLoadedForCreator := map[string]bool{}
 
 	for _, sub := range subs {
 		if !sub.Pulls() && !sub.PullsMerged() && !sub.PullsCreated() {
@@ -524,16 +527,18 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		matchedLinkedIssue := (*plugingraphql.PRLinkedIssue)(nil)
 		matchedLinkedIssueLabel := ""
 		if !contained && label != "" && action == actionClosed && pr.GetMerged() && (sub.Pulls() || sub.PullsMerged()) {
-			if !linkedIssuesLoaded {
-				linkedIssuesLoaded = true
+			if !linkedIssuesLoadedForCreator[sub.CreatorID] {
+				linkedIssuesLoadedForCreator[sub.CreatorID] = true
 				owner := repo.GetOwner().GetLogin()
 				name := repo.GetName()
-				linkedIssues, err = p.getPRLinkedIssuesForSubscription(sub, owner, name, pr.GetNumber())
-				if err != nil {
-					p.client.Log.Debug("Failed to fetch linked issues for merged PR", "error", err.Error(), "repo", repo.GetFullName(), "pr", pr.GetNumber())
+				issues, fetchErr := p.getPRLinkedIssuesForSubscription(sub, owner, name, pr.GetNumber())
+				if fetchErr != nil {
+					p.client.Log.Debug("Failed to fetch linked issues for merged PR", "error", fetchErr.Error(), "repo", repo.GetFullName(), "pr", pr.GetNumber(), "creator_id", sub.CreatorID)
+				} else {
+					linkedIssuesByCreator[sub.CreatorID] = issues
 				}
 			}
-			for _, issue := range linkedIssues {
+			for _, issue := range linkedIssuesByCreator[sub.CreatorID] {
 				for _, issueLabel := range issue.Labels {
 					if issueLabel == label {
 						contained = true
@@ -616,10 +621,8 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		if action == actionClosed {
 			post.Message = closedPRMessage
 			if pr.GetMerged() && matchedLinkedIssue != nil {
-				post.Message = fmt.Sprintf("[%s#%d](%s) was merged by [%s](%s), with an [issue #%d](%s) attached with label `%s`",
-					repo.GetFullName(), pr.GetNumber(), pr.GetHTMLURL(),
-					event.GetSender().GetLogin(), event.GetSender().GetHTMLURL(),
-					matchedLinkedIssue.Number, matchedLinkedIssue.URL, matchedLinkedIssueLabel)
+				post.Message = fmt.Sprintf("%s\nLinked issue: [#%d %s](%s) (`%s`)", closedPRMessage,
+					matchedLinkedIssue.Number, matchedLinkedIssue.Title, matchedLinkedIssue.URL, matchedLinkedIssueLabel)
 			}
 		}
 
