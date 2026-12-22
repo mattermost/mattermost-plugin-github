@@ -480,7 +480,14 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		return
 	}
 
+	type prChannelNotification struct {
+		sub                     *Subscription
+		matchedLinkedIssue      *plugingraphql.PRLinkedIssue
+		matchedLinkedIssueLabel string
+	}
+
 	postedChannels := map[string]bool{}
+	selectedByChannel := map[string]*prChannelNotification{}
 	linkedIssuesByCreator := map[string][]*plugingraphql.PRLinkedIssue{}
 	linkedIssuesLoadedForCreator := map[string]bool{}
 
@@ -508,10 +515,6 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
-			continue
-		}
-
-		if postedChannels[sub.ChannelID] {
 			continue
 		}
 
@@ -557,6 +560,22 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 			continue
 		}
 
+		current := selectedByChannel[sub.ChannelID]
+		if current == nil || (current.matchedLinkedIssue == nil && matchedLinkedIssue != nil) {
+			selectedByChannel[sub.ChannelID] = &prChannelNotification{
+				sub:                     sub,
+				matchedLinkedIssue:      matchedLinkedIssue,
+				matchedLinkedIssueLabel: matchedLinkedIssueLabel,
+			}
+		}
+	}
+
+	for channelID, selected := range selectedByChannel {
+		if postedChannels[channelID] {
+			continue
+		}
+		sub := selected.sub
+
 		repoName := strings.ToLower(repo.GetFullName())
 		prNumber := event.GetPullRequest().Number
 
@@ -567,7 +586,7 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		post.AddProp(postPropGithubObjectType, githubObjectTypeIssue)
 
 		if action == actionLabeled {
-			if label != "" && label == eventLabel {
+			if label := sub.Label(); label != "" && label == eventLabel {
 				pullRequestLabelledMessage, err := renderTemplate("pullRequestLabelled", event)
 				if err != nil {
 					p.client.Log.Warn("Failed to render template", "error", err.Error())
@@ -620,18 +639,18 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 
 		if action == actionClosed {
 			post.Message = closedPRMessage
-			if pr.GetMerged() && matchedLinkedIssue != nil {
+			if pr.GetMerged() && selected.matchedLinkedIssue != nil {
 				post.Message = fmt.Sprintf("%s\nLinked issue: [#%d %s](%s) (`%s`)", closedPRMessage,
-					matchedLinkedIssue.Number, matchedLinkedIssue.Title, matchedLinkedIssue.URL, matchedLinkedIssueLabel)
+					selected.matchedLinkedIssue.Number, escapeMarkdownLinkText(selected.matchedLinkedIssue.Title), selected.matchedLinkedIssue.URL, selected.matchedLinkedIssueLabel)
 			}
 		}
 
-		post.ChannelId = sub.ChannelID
+		post.ChannelId = channelID
 		if err := p.client.Post.CreatePost(post); err != nil {
 			p.client.Log.Warn("Error webhook post", "channel_id", post.ChannelId, "error", err.Error())
 			continue
 		}
-		postedChannels[sub.ChannelID] = true
+		postedChannels[channelID] = true
 	}
 }
 
