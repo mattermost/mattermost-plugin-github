@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -23,6 +24,8 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/mattermost/mattermost/server/public/model"
+
+	plugingraphql "github.com/mattermost/mattermost-plugin-github/server/plugin/graphql"
 )
 
 const (
@@ -427,6 +430,20 @@ func (p *Plugin) shouldDenyEventDueToNotOrgMember(user *github.User, subscriptio
 	return !p.isUserOrganizationMember(githubClient, user, info, p.getConfiguration().GitHubOrg)
 }
 
+func (p *Plugin) getPRLinkedIssuesForSubscription(sub *Subscription, owner, repo string, number int) ([]*plugingraphql.PRLinkedIssue, error) {
+	info, apiErr := p.getGitHubUserInfo(sub.CreatorID)
+	if apiErr != nil {
+		return nil, errors.New(apiErr.Message)
+	}
+
+	client := p.graphQLConnect(info)
+	if client == nil {
+		return nil, errors.New("failed to create GraphQL client")
+	}
+
+	return client.GetPRClosingIssues(context.Background(), owner, repo, number)
+}
+
 func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 	repo := event.GetRepo()
 
@@ -460,6 +477,10 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		return
 	}
 
+	postedChannels := map[string]bool{}
+	var linkedIssues []*plugingraphql.PRLinkedIssue
+	linkedIssuesLoaded := false
+
 	for _, sub := range subs {
 		if !sub.Pulls() && !sub.PullsMerged() && !sub.PullsCreated() {
 			continue
@@ -487,12 +508,43 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 			continue
 		}
 
+		if postedChannels[sub.ChannelID] {
+			continue
+		}
+
 		label := sub.Label()
 
 		contained := false
 		for _, v := range labels {
 			if v == label {
 				contained = true
+			}
+		}
+
+		matchedLinkedIssue := (*plugingraphql.PRLinkedIssue)(nil)
+		matchedLinkedIssueLabel := ""
+		if !contained && label != "" && action == actionClosed && pr.GetMerged() && (sub.Pulls() || sub.PullsMerged()) {
+			if !linkedIssuesLoaded {
+				linkedIssuesLoaded = true
+				owner := repo.GetOwner().GetLogin()
+				name := repo.GetName()
+				linkedIssues, err = p.getPRLinkedIssuesForSubscription(sub, owner, name, pr.GetNumber())
+				if err != nil {
+					p.client.Log.Debug("Failed to fetch linked issues for merged PR", "error", err.Error(), "repo", repo.GetFullName(), "pr", pr.GetNumber())
+				}
+			}
+			for _, issue := range linkedIssues {
+				for _, issueLabel := range issue.Labels {
+					if issueLabel == label {
+						contained = true
+						matchedLinkedIssue = issue
+						matchedLinkedIssueLabel = issueLabel
+						break
+					}
+				}
+				if contained {
+					break
+				}
 			}
 		}
 
@@ -563,12 +615,20 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 
 		if action == actionClosed {
 			post.Message = closedPRMessage
+			if pr.GetMerged() && matchedLinkedIssue != nil {
+				post.Message = fmt.Sprintf("[%s#%d](%s) was merged by [%s](%s), with an [issue #%d](%s) attached with label `%s`",
+					repo.GetFullName(), pr.GetNumber(), pr.GetHTMLURL(),
+					event.GetSender().GetLogin(), event.GetSender().GetHTMLURL(),
+					matchedLinkedIssue.Number, matchedLinkedIssue.URL, matchedLinkedIssueLabel)
+			}
 		}
 
 		post.ChannelId = sub.ChannelID
 		if err := p.client.Post.CreatePost(post); err != nil {
 			p.client.Log.Warn("Error webhook post", "channel_id", post.ChannelId, "error", err.Error())
+			continue
 		}
+		postedChannels[sub.ChannelID] = true
 	}
 }
 
