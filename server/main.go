@@ -4,8 +4,8 @@
 package main
 
 import (
-	"github.com/mattermost/mattermost/server/platform/services/pluginv2/sdk"
 	mmplugin "github.com/mattermost/mattermost/server/public/plugin"
+	sdk "github.com/mattermost/mattermost/server/public/pluginv2"
 
 	"github.com/mattermost/mattermost-plugin-github/server/plugin"
 	"github.com/mattermost/mattermost-plugin-github/server/pluginv2"

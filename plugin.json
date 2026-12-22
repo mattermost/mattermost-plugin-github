@@ -28,6 +28,9 @@
             "users:write",
             "websocket:write"
         ],
+        "declared_command_triggers": [
+            "github"
+        ],
         "database_tier": "none"
     },
     "hooks": [
