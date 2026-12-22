@@ -585,8 +585,6 @@ func (p *Plugin) handleSubscribesAdd(_ *plugin.Context, args *model.CommandArgs,
 			return fmt.Sprintf("%s error creating the public post: %s", subscriptionSuccess, err.Error())
 		}
 
-		subOrgMsg := fmt.Sprintf("Successfully subscribed to organization %s.", owner)
-
 		found, foundErr := p.checkIfConfiguredWebhookExists(ctx, githubClient, userInfo, repo, owner)
 		if foundErr != nil {
 			if strings.Contains(foundErr.Error(), "404 Not Found") {
@@ -597,9 +595,9 @@ func (p *Plugin) handleSubscribesAdd(_ *plugin.Context, args *model.CommandArgs,
 		}
 
 		if !found {
-			subOrgMsg = errorNoWebhookFound
+			return errorNoWebhookFound
 		}
-		return subOrgMsg
+		return ""
 	}
 
 	if len(flags.ExcludeRepository) > 0 {
@@ -643,10 +641,10 @@ func (p *Plugin) handleSubscribesAdd(_ *plugin.Context, args *model.CommandArgs,
 	}
 
 	if !found {
-		msg = errorNoWebhookFound
+		return errorNoWebhookFound
 	}
 
-	return msg
+	return ""
 }
 
 func (p *Plugin) getSubscribedFeatures(channelID, owner, repo string) (Features, error) {
