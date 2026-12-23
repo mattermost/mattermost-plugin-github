@@ -168,6 +168,8 @@ func (a *Adapter) GenerateSupportData(_ context.Context) (*sdk.SupportDataRespon
 }
 
 func (a *Adapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	end := a.ensureAPI().tokens.begin(r.Header.Get("Mattermost-User-Id"), r.Header.Get(sdk.ActorTokenHeader))
+	defer end()
 	a.plugin.ServeHTTP(&mmplugin.Context{}, w, r)
 }
 
@@ -178,6 +180,7 @@ type compatBridge struct {
 	c        *compat.API
 	pluginID string
 	logger   *slog.Logger
+	tokens   actorTokens
 }
 
 func (b *compatBridge) ctx() (context.Context, context.CancelFunc) {
@@ -350,7 +353,9 @@ func (b *compatBridge) GetPost(postID string) (*model.Post, *model.AppError) {
 }
 
 func (b *compatBridge) CreatePost(post *model.Post) (*model.Post, *model.AppError) {
-	p, err := b.c.CreatePost(&sdk.CreatePostRequest{
+	ctx, cancel := b.ctx()
+	defer cancel()
+	p, err := b.c.Gateway().CreatePost(ctx, b.tokens.get(post.UserId), &sdk.CreatePostRequest{
 		ChannelID: post.ChannelId, UserID: post.UserId, Message: post.Message,
 		Type: post.Type, RootID: post.RootId, FileIDs: post.FileIds,
 		PropsJSON: encodeProps(post.Props), CreateAt: post.CreateAt,
