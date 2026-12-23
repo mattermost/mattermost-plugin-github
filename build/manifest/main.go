@@ -90,6 +90,12 @@ func main() {
 			panic("failed to write manifest to dist directory: " + err.Error())
 		}
 
+	case "dist-v1":
+		manifest.ProtocolVersion, manifest.Runtime, manifest.Permissions, manifest.Hooks = 0, "", nil, nil
+		if err := distManifest(manifest); err != nil {
+			panic("failed to write v1 manifest to dist directory: " + err.Error())
+		}
+
 	case "check":
 		if err := manifest.IsValid(); err != nil {
 			panic("failed to check manifest: " + err.Error())

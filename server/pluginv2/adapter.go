@@ -250,8 +250,11 @@ func (b *compatBridge) GetServerVersion() string {
 }
 
 func (b *compatBridge) GetBundlePath() (string, error) {
-	if dir := os.Getenv("PLUGIN_BUNDLE_DIR"); dir != "" {
-		return dir, nil
+	// The Operator sets MM_PLUGIN_BUNDLE_DIR for a native plugin with a mounted bundle.
+	for _, name := range []string{"MM_PLUGIN_BUNDLE_DIR", "PLUGIN_BUNDLE_DIR"} {
+		if dir := os.Getenv(name); dir != "" {
+			return dir, nil
+		}
 	}
 	return os.Getwd()
 }

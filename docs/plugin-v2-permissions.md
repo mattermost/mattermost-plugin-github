@@ -10,3 +10,5 @@ Risk tier: **Elevated**. No direct database access. `plugin.json` holds the full
 | `reactions:read` | `ReactionHasBeenAdded` and `ReactionHasBeenRemoved` copy reactions on GitHub notifications to GitHub. Both arrive through `DeliverEvent`. |
 | `cluster:broadcast` (Standard) | Tells the other servers that OAuth or the webhook test finished. They receive it through `ReceiveReplicaEvent`, and so does the sender. |
 | `OnInstall` | Starts the setup wizard for the user who installed the plugin during onboarding. |
+
+A server with Plugin v2 turned off refuses this bundle. `make dist-v1` also builds a `-v1` bundle with the same files and a v1 manifest for those servers.

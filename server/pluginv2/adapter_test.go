@@ -190,3 +190,17 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	// Explicit deactivation still works.
 	require.NoError(t, adapter.OnDeactivate(context.Background()))
 }
+
+func TestPluginV2_GetBundlePath(t *testing.T) {
+	api := NewAdapter().ensureAPI()
+	t.Setenv("MM_PLUGIN_BUNDLE_DIR", "")
+	t.Setenv("PLUGIN_BUNDLE_DIR", "/loader")
+	dir, err := api.GetBundlePath()
+	require.NoError(t, err)
+	require.Equal(t, "/loader", dir)
+
+	t.Setenv("MM_PLUGIN_BUNDLE_DIR", "/bundle")
+	dir, err = api.GetBundlePath()
+	require.NoError(t, err)
+	require.Equal(t, "/bundle", dir)
+}

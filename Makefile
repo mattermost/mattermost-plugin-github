@@ -223,6 +223,13 @@ endif
 .PHONY: dist
 dist: apply server webapp bundle
 
+## Also builds a bundle for servers with Plugin v2 turned off: the same files with a v1 manifest.
+.PHONY: dist-v1
+dist-v1: dist
+	./build/bin/manifest dist-v1
+	cd dist && tar -czf $(PLUGIN_ID)-$(PLUGIN_VERSION)-v1.tar.gz $(PLUGIN_ID)
+	./build/bin/manifest dist
+
 ## Builds and installs the plugin to a server.
 .PHONY: deploy
 deploy: dist
