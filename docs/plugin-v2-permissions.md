@@ -7,7 +7,6 @@ Risk tier: **Elevated**. No direct database access. `plugin.json` holds the full
 | `posts:read` (Elevated) | `MessageWillBePosted` expands GitHub links into code previews. Creating issues, attaching comments and syncing reactions read the post. |
 | `posts:write` (Elevated) | Posts notifications, command results and previews. |
 | `users:write` (Elevated) | Removes the old `git_user` user property when an account is disconnected. |
-| `ReactionHasBeenAdded`, `ReactionHasBeenRemoved` | Copies reactions on GitHub notifications to GitHub. Both arrive through `DeliverEvent`. |
-| `cluster:broadcast` (Standard) | Tells other servers that OAuth or the webhook test finished. |
-
-`ReceiveReplicaEvent` is not declared: Mattermost does not call it and refuses to start a plugin that declares it. Until it does, the setup wizard and OAuth can miss a completion that another server received.
+| `reactions:read` | `ReactionHasBeenAdded` and `ReactionHasBeenRemoved` copy reactions on GitHub notifications to GitHub. Both arrive through `DeliverEvent`. |
+| `cluster:broadcast` (Standard) | Tells the other servers that OAuth or the webhook test finished. They receive it through `ReceiveReplicaEvent`, and so does the sender. |
+| `OnInstall` | Starts the setup wizard for the user who installed the plugin during onboarding. |

@@ -4,13 +4,14 @@
 package pluginv2
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,24 @@ import (
 	pb "github.com/mattermost/mattermost/server/public/pluginv2/proto/v2"
 	sdktest "github.com/mattermost/mattermost/server/public/pluginv2/testing"
 )
+
+// logBuffer collects the plugin's log while the plugin still writes to it.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *logBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
@@ -55,6 +74,7 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	})
 
 	udsPath := sdk.SocketPathForPlugin(t.TempDir(), "github")
+	logs := &logBuffer{}
 	adapter := NewAdapter()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -69,7 +89,7 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 			ProbeAddr:    "disabled",
 			GatewayURL:   "http://" + lis.Addr().String(),
 			DrainTimeout: 2 * time.Second,
-			Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+			Logger:       slog.New(slog.NewTextHandler(logs, nil)),
 			OnReady:      func(rt *sdk.Runtime) { readyCh <- rt },
 		}))
 	}()
@@ -122,6 +142,12 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, evResp.Ack)
 
+	// The plugin logs a topic it does not know, which shows that the event reached it.
+	require.NoError(t, cli.ReceiveReplicaEvent(context.Background(), &sdk.ReplicaEvent{Topic: "probe"}))
+	require.NoError(t, cli.ReceiveReplicaEvent(context.Background(), &sdk.ReplicaEvent{Topic: "oauth-complete", Payload: []byte(`{"UserID":"user-1"}`)}))
+	require.Contains(t, logs.String(), "id=probe")
+	require.NotContains(t, logs.String(), "id=oauth-complete")
+
 	supResp, err := cli.GenerateSupportData(context.Background())
 	require.NoError(t, err)
 	require.NotEmpty(t, supResp.Filename)
@@ -144,6 +170,14 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusUnauthorized, webhookResp.StatusCode)
+
+	// OnInstall starts the setup wizard only while OAuth is not configured.
+	require.NoError(t, cli.OnInstall(context.Background(), &sdk.LifecycleRequest{UserID: "admin-1"}))
+	require.Empty(t, fg.CallsFor("CreatePost"))
+	fg.SetPluginConfig(map[string]any{"WebhookSecret": "test-webhook-secret", "EncryptionKey": "12345678901234567890123456789012"})
+	require.NoError(t, adapter.OnConfigurationChange(context.Background()))
+	require.NoError(t, cli.OnInstall(context.Background(), &sdk.LifecycleRequest{UserID: "admin-1"}))
+	require.NotEmpty(t, fg.CallsFor("CreatePost"))
 
 	// Graceful shutdown (SIGTERM/cancel) must not invoke OnDeactivate.
 	cancel()

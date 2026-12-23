@@ -123,6 +123,16 @@ func (a *Adapter) MessageWillBePosted(_ context.Context, req *sdk.MessageHookReq
 	return resp, nil
 }
 
+func (a *Adapter) OnInstall(_ context.Context, req *sdk.LifecycleRequest) error {
+	return a.plugin.OnInstall(&mmplugin.Context{}, model.OnInstallEvent{UserId: req.UserID})
+}
+
+// ReceiveReplicaEvent also receives the events this replica sent. The brokers ignore the repeat.
+func (a *Adapter) ReceiveReplicaEvent(_ context.Context, ev *sdk.ReplicaEvent) error {
+	a.plugin.OnPluginClusterEvent(&mmplugin.Context{}, model.PluginClusterEvent{Id: ev.Topic, Data: ev.Payload})
+	return nil
+}
+
 // DeliverEvent receives every asynchronous hook. Core names the event after the hook.
 func (a *Adapter) DeliverEvent(_ context.Context, req *sdk.DeliverEventRequest) (*sdk.DeliverEventResponse, error) {
 	var handle func(*mmplugin.Context, *model.Reaction)

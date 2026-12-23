@@ -147,8 +147,8 @@ github.com/mattermost/logr/v2 v2.0.22 h1:npFkXlkAWR9J8payh8ftPcCZvLbHSI125mAM5/r
 github.com/mattermost/logr/v2 v2.0.22/go.mod h1:0sUKpO+XNMZApeumaid7PYaUZPBIydfuWZ0dqixXo+s=
 github.com/mattermost/mattermost/server/public v0.3.0 h1:AtzCjypbLcvSVQZMg0vKWL57vVfLSCC46j1nsOof2Ko=
 github.com/mattermost/mattermost/server/public v0.3.0/go.mod h1:QnF/1Evlh7e3G8ifwut7Q5Joy/t4oHYNcDoyBTYuXho=
-github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261222164109-9ed6e25257d8 h1:D1ZUSyyiPpj9wN4ku7Tuyp2Y2rBq8fYyu2/e1HPdiyM=
-github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261222164109-9ed6e25257d8/go.mod h1:8YScpZxhAs+E11QtYqhgEcWLK6An7yo1hn3rQaqGob0=
+github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261222215446-f11b0bc1fdbf h1:BBQIgcO8wRy7fS4TstqVcZLjn7mKZtoLubiQl6SZNJ0=
+github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261222215446-f11b0bc1fdbf/go.mod h1:8YScpZxhAs+E11QtYqhgEcWLK6An7yo1hn3rQaqGob0=
 github.com/mattermost/xml-roundtrip-validator v0.1.0 h1:RXbVD2UAl7A7nOTR4u7E3ILa4IbtvKBHw64LDsmu9hU=
 github.com/mattermost/xml-roundtrip-validator v0.1.0/go.mod h1:qccnGMcpgwcNaBnxqpJpWWUiPNr5H3O8eDgGV9gT5To=
 github.com/mattn/go-colorable v0.1.9/go.mod h1:u6P/XSegPjTcexA+o6vUJrdnUu04hMope9wVRipJSqc=

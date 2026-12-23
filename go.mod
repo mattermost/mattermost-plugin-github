@@ -9,7 +9,7 @@ require (
 	github.com/gorilla/mux v1.8.1
 	github.com/hashicorp/go-multierror v1.1.1
 	github.com/mattermost/mattermost/server/public v0.3.0
-	github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261222164109-9ed6e25257d8
+	github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261222215446-f11b0bc1fdbf
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/pkg/errors v0.9.1
 	github.com/shurcooL/githubv4 v0.0.0-20230424031643-6cea62ecd5a9

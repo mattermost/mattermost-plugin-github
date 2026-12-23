@@ -23,6 +23,7 @@
             "permissions:read",
             "posts:read",
             "posts:write",
+            "reactions:read",
             "teams:read",
             "users:read",
             "users:write",
@@ -34,12 +35,14 @@
     },
     "hooks": [
         "OnConfigurationChange",
+        "OnInstall",
         "OnDeactivate",
         "ExecuteCommand",
         "MessageWillBePosted",
         "DeliverEvent",
         "ReactionHasBeenAdded",
         "ReactionHasBeenRemoved",
+        "ReceiveReplicaEvent",
         "GenerateSupportData",
         "ServeHTTP"
     ],
