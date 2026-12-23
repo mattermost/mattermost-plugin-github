@@ -8,8 +8,8 @@ require (
 	github.com/google/go-github/v54 v54.0.0
 	github.com/gorilla/mux v1.8.1
 	github.com/hashicorp/go-multierror v1.1.1
-	github.com/mattermost/mattermost/server/public v0.6.2-0.20261223174736-c1b26d41972f
-	github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261223174736-c1b26d41972f
+	github.com/mattermost/mattermost/server/public v0.6.2-0.20261223220700-8d5ef3b6ed67
+	github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261223220700-8d5ef3b6ed67
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/pkg/errors v0.9.1
 	github.com/shurcooL/githubv4 v0.0.0-20230424031643-6cea62ecd5a9
