@@ -546,6 +546,9 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 				}
 			}
 			for _, issue := range linkedIssuesByCreator[sub.CreatorID] {
+				if issue.Repository != "" && !strings.EqualFold(issue.Repository, repo.GetFullName()) {
+					continue
+				}
 				for _, issueLabel := range issue.Labels {
 					if issueLabel == label {
 						contained = true

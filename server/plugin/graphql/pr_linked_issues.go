@@ -12,10 +12,11 @@ import (
 )
 
 type PRLinkedIssue struct {
-	Number int
-	Title  string
-	URL    string
-	Labels []string
+	Number     int
+	Title      string
+	URL        string
+	Repository string
+	Labels     []string
 }
 
 type prClosingIssuesQuery struct {
@@ -23,9 +24,12 @@ type prClosingIssuesQuery struct {
 		PullRequest struct {
 			ClosingIssuesReferences struct {
 				Nodes []struct {
-					Number githubv4.Int
-					Title  githubv4.String
-					URL    githubv4.URI
+					Number     githubv4.Int
+					Title      githubv4.String
+					URL        githubv4.URI
+					Repository struct {
+						NameWithOwner githubv4.String
+					}
 					Labels struct {
 						Nodes []struct {
 							Name githubv4.String
@@ -60,10 +64,11 @@ func (c *Client) GetPRClosingIssues(ctx context.Context, owner, repo string, num
 			labels = append(labels, string(l.Name))
 		}
 		issues = append(issues, &PRLinkedIssue{
-			Number: int(n.Number),
-			Title:  string(n.Title),
-			URL:    n.URL.String(),
-			Labels: labels,
+			Number:     int(n.Number),
+			Title:      string(n.Title),
+			URL:        n.URL.String(),
+			Repository: string(n.Repository.NameWithOwner),
+			Labels:     labels,
 		})
 	}
 	return issues, nil
