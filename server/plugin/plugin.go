@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -60,6 +61,10 @@ const (
 
 	chimeraGitHubAppIdentifier = "plugin-github"
 
+	// chimeraURLEnv is set on the Mattermost server, and v1 plugin processes inherit it. Mattermost
+	// v12 removed the PluginSettings.ChimeraOAuthProxyURL setting that it used to override.
+	chimeraURLEnv = "MM_PLUGINSETTINGS_CHIMERAOAUTHPROXYURL"
+
 	invalidTokenError = "401 Bad credentials" //#nosec G101 -- False positive
 )
 
@@ -91,6 +96,9 @@ type Plugin struct {
 
 	chimeraURL string
 
+	// GetChimeraURL returns the Chimera proxy URL of the server. Plugin v2 replaces the default.
+	GetChimeraURL func() string
+
 	router *mux.Router
 
 	BotUserID   string
@@ -113,6 +121,7 @@ type Plugin struct {
 // NewPlugin returns an instance of a Plugin.
 func NewPlugin() *Plugin {
 	p := &Plugin{
+		GetChimeraURL:        func() string { return os.Getenv(chimeraURLEnv) },
 		githubPermalinkRegex: regexp.MustCompile(`https?://(?P<haswww>www\.)?github\.com/(?P<user>[\w-]+)/(?P<repo>[\w-.]+)/blob/(?P<commit>[\w-]+)/(?P<path>[\w-/.]+)#(?P<line>[\w-]+)?`),
 	}
 
@@ -279,11 +288,11 @@ func (p *Plugin) OnActivate() error {
 		return errors.Wrap(err, "failed to set default configuration")
 	}
 
-	p.registerChimeraURL()
+	p.chimeraURL = p.GetChimeraURL()
 	if p.getConfiguration().UsePreregisteredApplication && p.chimeraURL == "" {
 		return errors.New("cannot use pre-registered application if Chimera URL is not set or empty. " +
 			"For now using pre-registered application is intended for Cloud instances only. " +
-			"If you are running on-prem disable the setting and use a custom application, otherwise set PluginSettings.ChimeraOAuthProxyURL")
+			"If you are running on-prem disable the setting and use a custom application, otherwise set the environment variable " + chimeraURLEnv + " on the Mattermost server")
 	}
 
 	p.initializeAPI()
@@ -507,14 +516,6 @@ func (p *Plugin) OnInstall(c *plugin.Context, event model.OnInstallEvent) error 
 
 func (p *Plugin) OnPluginClusterEvent(c *plugin.Context, ev model.PluginClusterEvent) {
 	p.HandleClusterEvent(ev)
-}
-
-// registerChimeraURL fetches the Chimera URL from server settings or env var and sets it in the plugin object.
-func (p *Plugin) registerChimeraURL() {
-	chimeraURLSetting := p.client.Configuration.GetConfig().PluginSettings.ChimeraOAuthProxyURL
-	if chimeraURLSetting != nil {
-		p.chimeraURL = *chimeraURLSetting
-	}
 }
 
 func (p *Plugin) MessageWillBePosted(c *plugin.Context, post *model.Post) (*model.Post, string) {

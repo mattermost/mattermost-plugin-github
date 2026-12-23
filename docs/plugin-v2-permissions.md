@@ -12,3 +12,5 @@ Risk tier: **Elevated**. No direct database access. `plugin.json` holds the full
 | `OnInstall` | Starts the setup wizard for the user who installed the plugin during onboarding. |
 
 A server with Plugin v2 turned off refuses this bundle. `make dist-v1` also builds a `-v1` bundle with the same files and a v1 manifest for those servers.
+
+The pre-registered GitHub application needs the environment variable `MM_PLUGINSETTINGS_CHIMERAOAUTHPROXYURL` on the Mattermost server. Mattermost v12 removed the config setting of that name.

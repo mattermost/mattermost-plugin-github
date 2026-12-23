@@ -55,6 +55,7 @@ func (a *Adapter) ensureAPI() *compatBridge {
 		}
 		a.api = &compatBridge{c: compat.New(a.Gateway()), pluginID: pluginID, logger: logger}
 		a.plugin.SetAPI(a.api)
+		a.plugin.GetChimeraURL = a.api.chimeraURL
 	}
 	return a.api
 }
@@ -224,10 +225,16 @@ func (b *compatBridge) GetConfig() *model.Config {
 		cfg.FileSettings.MaxFileSize = model.NewPointer(sc.MaxFileSize)
 	}
 	cfg.FileSettings.EnableFileAttachments = model.NewPointer(sc.EnableFileAttachments)
-	if sc.ChimeraOAuthProxyURL != "" {
-		cfg.PluginSettings.ChimeraOAuthProxyURL = model.NewPointer(sc.ChimeraOAuthProxyURL)
-	}
 	return cfg
+}
+
+func (b *compatBridge) chimeraURL() string {
+	sc, err := b.c.GetConfig()
+	if err != nil || sc == nil {
+		b.logger.Warn("GetConfig failed", "error", err)
+		return ""
+	}
+	return sc.ChimeraOAuthProxyURL
 }
 
 func (b *compatBridge) GetLicense() *model.License {

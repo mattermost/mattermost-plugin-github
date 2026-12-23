@@ -640,3 +640,8 @@ func TestGetGitHubClientWithTestServerURL(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://ghe.example.com/api/v3/", enterprise.BaseURL.String())
 }
+
+func TestGetChimeraURLReadsTheServerEnvironment(t *testing.T) {
+	t.Setenv("MM_PLUGINSETTINGS_CHIMERAOAUTHPROXYURL", "https://oauth.example.com")
+	require.Equal(t, "https://oauth.example.com", NewPlugin().GetChimeraURL())
+}

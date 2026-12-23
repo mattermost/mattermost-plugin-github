@@ -53,13 +53,14 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = fg.Close() })
 	fg.SetPluginConfig(map[string]any{
-		"GitHubOAuthClientID":     "test-client-id",
-		"GitHubOAuthClientSecret": "test-client-secret",
-		"WebhookSecret":           "test-webhook-secret",
-		"EncryptionKey":           "12345678901234567890123456789012",
-		"EnableCodePreview":       "disable",
+		"GitHubOAuthClientID":         "test-client-id",
+		"GitHubOAuthClientSecret":     "test-client-secret",
+		"WebhookSecret":               "test-webhook-secret",
+		"EncryptionKey":               "12345678901234567890123456789012",
+		"EnableCodePreview":           "disable",
+		"UsePreregisteredApplication": true,
 	})
-	fg.SiteConfig = &pb.SiteConfigResponse{SiteUrl: "https://mm.example.com"}
+	fg.SiteConfig = &pb.SiteConfigResponse{SiteUrl: "https://mm.example.com", ChimeraOauthProxyUrl: "https://oauth.example.com"}
 	fg.License = &pb.LicenseResponse{Licensed: false}
 	fg.ServerVersion = "12.0.0"
 
@@ -161,6 +162,12 @@ func TestPluginV2_Startup_Hooks_Command_And_HTTP(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, connResp.StatusCode)
 	require.Contains(t, string(connResp.Body), `"connected":false`)
+
+	// The pre-registered application uses the proxy URL that Core reports.
+	oauthResp, err := cli.ProxyHTTP(context.Background(), &sdk.HTTPProxyRequest{Method: http.MethodGet, Path: "/oauth/connect", UserID: "user-1"})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusFound, oauthResp.StatusCode)
+	require.Contains(t, http.Header(oauthResp.Headers).Get("Location"), "https://oauth.example.com/v1/github/plugin-github/oauth/authorize")
 
 	webhookResp, err := cli.ProxyHTTP(context.Background(), &sdk.HTTPProxyRequest{
 		Method:  http.MethodPost,
