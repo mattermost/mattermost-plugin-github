@@ -32,7 +32,11 @@
         "declared_command_triggers": [
             "github"
         ],
+        "egress_hosts": [
+            "*"
+        ],
         "justifications": {
+            "egress_hosts": "Connects to GitHub. A System Admin can set any GitHub Enterprise server, so its address is not known in advance.",
             "posts:read": "Reads posts to preview GitHub links, turn a post into an issue or comment, and sync reactions.",
             "posts:write": "Posts GitHub notifications, command results and link previews.",
             "users:write": "Removes an old GitHub property from a user profile when the user disconnects."
