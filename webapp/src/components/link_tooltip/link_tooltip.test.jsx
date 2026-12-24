@@ -192,7 +192,7 @@ test('LinkTooltip should render the truncated description with PostUtils', async
         )),
     };
 
-    const longBody = '**bold** [link](https://example.com) ' + 'x'.repeat(180);
+    const longBody = '@john **bold** [link](https://example.com) ' + 'x'.repeat(180);
     Client.getIssue.mockResolvedValueOnce({
         id: 1,
         title: 'Test Issue',
@@ -209,7 +209,7 @@ test('LinkTooltip should render the truncated description with PostUtils', async
 
     const link = await screen.findByText('safe link');
     const expectedDescription = longBody.substring(0, 160).trim() + '...';
-    expect(window.PostUtils.formatText).toHaveBeenCalledWith(expectedDescription, {atMentions: true});
+    expect(window.PostUtils.formatText).toHaveBeenCalledWith(expectedDescription, {atMentions: false});
     expect(window.PostUtils.messageHtmlToComponent).toHaveBeenCalledWith(formattedHtml);
     expect(link).toHaveAttribute('href', 'https://example.com');
     expect(link).toHaveAttribute('target', '_blank');

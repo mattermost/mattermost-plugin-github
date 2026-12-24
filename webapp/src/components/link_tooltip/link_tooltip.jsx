@@ -134,7 +134,7 @@ export const LinkTooltip = ({href, connected, show, theme, enterpriseURL}) => {
         let descriptionComponent = description;
         const postUtils = window.PostUtils;
         if (typeof postUtils?.formatText === 'function' && typeof postUtils?.messageHtmlToComponent === 'function') {
-            const formattedText = postUtils.formatText(description, {atMentions: true});
+            const formattedText = postUtils.formatText(description, {atMentions: false});
             descriptionComponent = postUtils.messageHtmlToComponent(formattedText);
         }
 
