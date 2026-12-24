@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -23,6 +24,8 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/mattermost/mattermost/server/public/model"
+
+	plugingraphql "github.com/mattermost/mattermost-plugin-github/server/plugin/graphql"
 )
 
 const (
@@ -427,6 +430,23 @@ func (p *Plugin) shouldDenyEventDueToNotOrgMember(user *github.User, subscriptio
 	return !p.isUserOrganizationMember(githubClient, user, info, p.getConfiguration().GitHubOrg)
 }
 
+func (p *Plugin) getPRLinkedIssuesForSubscription(sub *Subscription, owner, repo string, number int) ([]*plugingraphql.PRLinkedIssue, error) {
+	info, apiErr := p.getGitHubUserInfo(sub.CreatorID)
+	if apiErr != nil {
+		return nil, errors.New(apiErr.Message)
+	}
+
+	client := p.graphQLConnect(info)
+	if client == nil {
+		return nil, errors.New("failed to create GraphQL client")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	return client.GetPRClosingIssues(ctx, owner, repo, number)
+}
+
 func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 	repo := event.GetRepo()
 
@@ -460,6 +480,18 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		return
 	}
 
+	type prChannelNotification struct {
+		sub                     *Subscription
+		matchedLinkedIssue      *plugingraphql.PRLinkedIssue
+		matchedLinkedIssueLabel string
+	}
+
+	postedChannels := map[string]bool{}
+	selectedByChannel := map[string]*prChannelNotification{}
+	fallbackByChannel := map[string]*prChannelNotification{}
+	linkedIssuesByCreator := map[string][]*plugingraphql.PRLinkedIssue{}
+	linkedIssuesLoadedForCreator := map[string]bool{}
+
 	for _, sub := range subs {
 		if !sub.Pulls() && !sub.PullsMerged() && !sub.PullsCreated() {
 			continue
@@ -488,6 +520,9 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		}
 
 		label := sub.Label()
+		if action == actionLabeled && (label == "" || label != eventLabel) {
+			continue
+		}
 
 		contained := false
 		for _, v := range labels {
@@ -496,21 +531,86 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 			}
 		}
 
+		matchedLinkedIssue := (*plugingraphql.PRLinkedIssue)(nil)
+		matchedLinkedIssueLabel := ""
+		if !contained && label != "" && action == actionClosed && pr.GetMerged() && (sub.Pulls() || sub.PullsMerged()) {
+			if !linkedIssuesLoadedForCreator[sub.CreatorID] {
+				linkedIssuesLoadedForCreator[sub.CreatorID] = true
+				owner := repo.GetOwner().GetLogin()
+				name := repo.GetName()
+				issues, fetchErr := p.getPRLinkedIssuesForSubscription(sub, owner, name, pr.GetNumber())
+				if fetchErr != nil {
+					p.client.Log.Debug("Failed to fetch linked issues for merged PR", "error", fetchErr.Error(), "repo", repo.GetFullName(), "pr", pr.GetNumber(), "creator_id", sub.CreatorID)
+				} else {
+					linkedIssuesByCreator[sub.CreatorID] = issues
+				}
+			}
+			for _, issue := range linkedIssuesByCreator[sub.CreatorID] {
+				if !strings.EqualFold(issue.Repository, repo.GetFullName()) {
+					continue
+				}
+				for _, issueLabel := range issue.Labels {
+					if issueLabel == label {
+						contained = true
+						matchedLinkedIssue = issue
+						matchedLinkedIssueLabel = issueLabel
+						break
+					}
+				}
+				if contained {
+					break
+				}
+			}
+		}
+
 		if !contained && label != "" {
 			continue
 		}
 
-		repoName := strings.ToLower(repo.GetFullName())
-		prNumber := event.GetPullRequest().Number
+		candidate := &prChannelNotification{
+			sub:                     sub,
+			matchedLinkedIssue:      matchedLinkedIssue,
+			matchedLinkedIssueLabel: matchedLinkedIssueLabel,
+		}
+		current := selectedByChannel[sub.ChannelID]
+		if current == nil || (current.matchedLinkedIssue == nil && matchedLinkedIssue != nil) {
+			if current != nil && fallbackByChannel[sub.ChannelID] == nil {
+				fallbackByChannel[sub.ChannelID] = current
+			}
+			selectedByChannel[sub.ChannelID] = candidate
+		} else if fallbackByChannel[sub.ChannelID] == nil {
+			fallbackByChannel[sub.ChannelID] = candidate
+		}
+	}
 
-		post := p.makeBotPost("", "custom_git_pr")
+	for channelID, selected := range selectedByChannel {
+		if postedChannels[channelID] {
+			continue
+		}
 
-		post.AddProp(postPropGithubRepo, repoName)
-		post.AddProp(postPropGithubObjectID, prNumber)
-		post.AddProp(postPropGithubObjectType, githubObjectTypeIssue)
+		candidates := []*prChannelNotification{selected}
+		if fb := fallbackByChannel[channelID]; fb != nil && fb != selected {
+			candidates = append(candidates, fb)
+		}
 
-		if action == actionLabeled {
-			if label != "" && label == eventLabel {
+		posted := false
+		for _, candidate := range candidates {
+			sub := candidate.sub
+
+			repoName := strings.ToLower(repo.GetFullName())
+			prNumber := event.GetPullRequest().Number
+
+			post := p.makeBotPost("", "custom_git_pr")
+
+			post.AddProp(postPropGithubRepo, repoName)
+			post.AddProp(postPropGithubObjectID, prNumber)
+			post.AddProp(postPropGithubObjectType, githubObjectTypeIssue)
+
+			if action == actionLabeled {
+				label := sub.Label()
+				if label == "" || label != eventLabel {
+					continue
+				}
 				pullRequestLabelledMessage, err := renderTemplate("pullRequestLabelled", event)
 				if err != nil {
 					p.client.Log.Warn("Failed to render template", "error", err.Error())
@@ -518,56 +618,64 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 				}
 
 				post.Message = pullRequestLabelledMessage
-			} else {
+			}
+
+			if action == actionOpened {
+				prNotificationType := "newPR"
+				if isPRInDraftState {
+					if !p.configuration.GetNotificationForDraftPRs {
+						return // Draft PR notifications are disabled
+					}
+					prNotificationType = "newDraftPR"
+				}
+
+				newPRMessage, err := renderTemplate(prNotificationType, GetEventWithRenderConfig(event, sub))
+				if err != nil {
+					p.client.Log.Warn("Failed to render template", "error", err.Error())
+					return
+				}
+
+				post.Message = p.sanitizeDescription(newPRMessage)
+			}
+
+			if action == actionReopened {
+				reopenedPRMessage, err := renderTemplate("reopenedPR", event)
+				if err != nil {
+					p.client.Log.Warn("Failed to render template", "error", err.Error())
+					return
+				}
+
+				post.Message = p.sanitizeDescription(reopenedPRMessage)
+			}
+
+			if action == actionMarkedReadyForReview {
+				markedReadyToReviewPRMessage, err := renderTemplate("markedReadyToReviewPR", GetEventWithRenderConfig(event, sub))
+				if err != nil {
+					p.client.Log.Warn("Failed to render template", "error", err.Error())
+					return
+				}
+
+				post.Message = p.sanitizeDescription(markedReadyToReviewPRMessage)
+			}
+
+			if action == actionClosed {
+				post.Message = closedPRMessage
+				if pr.GetMerged() && candidate.matchedLinkedIssue != nil {
+					post.Message = fmt.Sprintf("%s\nLinked issue: [#%d %s](%s) (`%s`)", closedPRMessage,
+						candidate.matchedLinkedIssue.Number, escapeMarkdownLinkText(candidate.matchedLinkedIssue.Title), candidate.matchedLinkedIssue.URL, candidate.matchedLinkedIssueLabel)
+				}
+			}
+
+			post.ChannelId = channelID
+			if err := p.client.Post.CreatePost(post); err != nil {
+				p.client.Log.Warn("Error webhook post", "channel_id", post.ChannelId, "error", err.Error())
 				continue
 			}
+			posted = true
+			break
 		}
-
-		if action == actionOpened {
-			prNotificationType := "newPR"
-			if isPRInDraftState {
-				if !p.configuration.GetNotificationForDraftPRs {
-					return // Draft PR notifications are disabled
-				}
-				prNotificationType = "newDraftPR"
-			}
-
-			newPRMessage, err := renderTemplate(prNotificationType, GetEventWithRenderConfig(event, sub))
-			if err != nil {
-				p.client.Log.Warn("Failed to render template", "error", err.Error())
-				return
-			}
-
-			post.Message = p.sanitizeDescription(newPRMessage)
-		}
-
-		if action == actionReopened {
-			reopenedPRMessage, err := renderTemplate("reopenedPR", event)
-			if err != nil {
-				p.client.Log.Warn("Failed to render template", "error", err.Error())
-				return
-			}
-
-			post.Message = p.sanitizeDescription(reopenedPRMessage)
-		}
-
-		if action == actionMarkedReadyForReview {
-			markedReadyToReviewPRMessage, err := renderTemplate("markedReadyToReviewPR", GetEventWithRenderConfig(event, sub))
-			if err != nil {
-				p.client.Log.Warn("Failed to render template", "error", err.Error())
-				return
-			}
-
-			post.Message = p.sanitizeDescription(markedReadyToReviewPRMessage)
-		}
-
-		if action == actionClosed {
-			post.Message = closedPRMessage
-		}
-
-		post.ChannelId = sub.ChannelID
-		if err := p.client.Post.CreatePost(post); err != nil {
-			p.client.Log.Warn("Error webhook post", "channel_id", post.ChannelId, "error", err.Error())
+		if posted {
+			postedChannels[channelID] = true
 		}
 	}
 }
