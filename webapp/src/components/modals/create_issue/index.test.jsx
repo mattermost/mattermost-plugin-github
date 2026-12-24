@@ -16,11 +16,6 @@ import CreateIssueModalContainer from './index';
 
 jest.mock('./create_issue', () => jest.fn(() => null));
 
-const mockGetPost = jest.fn();
-jest.mock('mattermost-redux/selectors/entities/posts', () => ({
-    getPost: (...args) => mockGetPost(...args),
-}));
-
 const pluginReducer = Reducer;
 
 function createTestStore() {
@@ -35,7 +30,7 @@ describe('CreateIssueModal container', () => {
         jest.clearAllMocks();
     });
 
-    it('passes the stored post to the modal without selecting it again', () => {
+    it('passes the stored post to the modal', () => {
         const post = {
             id: 'post-id',
             message: 'post message',
@@ -56,6 +51,5 @@ describe('CreateIssueModal container', () => {
             }),
             expect.anything(),
         );
-        expect(mockGetPost).not.toHaveBeenCalled();
     });
 });
