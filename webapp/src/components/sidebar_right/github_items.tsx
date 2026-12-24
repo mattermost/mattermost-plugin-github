@@ -530,7 +530,7 @@ function getReviewText(item: GithubItem, style: any, secondLine: boolean) {
         changes = (
             <OverlayTrigger
                 key='changesRequestedDot'
-                placement='bottom'
+                placement='top'
                 overlay={
                     <Tooltip
                         id='changesRequestedTooltip'
