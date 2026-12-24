@@ -636,7 +636,19 @@ func TestGetGitHubClientWithTestServerURL(t *testing.T) {
 	require.Equal(t, "http://fake-github:8093/api/", client.BaseURL.String())
 	require.Equal(t, "http://fake-github:8093/uploads/", client.UploadURL.String())
 
-	enterprise, err := getGitHubClient(http.DefaultClient, &Configuration{EnterpriseBaseURL: "https://ghe.example.com", EnterpriseUploadURL: "https://ghe.example.com"})
+	enterprise, err := getGitHubClient(http.DefaultClient, &Configuration{EnterpriseBaseURL: "https://ghe.example.com"})
 	require.NoError(t, err)
 	require.Equal(t, "https://ghe.example.com/api/v3/", enterprise.BaseURL.String())
+}
+
+func TestGetGitHubClientEnterpriseBaseURL(t *testing.T) {
+	cfg := &Configuration{EnterpriseBaseURL: "https://github.com"}
+	cfg.sanitize()
+	require.Empty(t, cfg.EnterpriseBaseURL)
+	require.True(t, cfg.IsSASS())
+
+	apiHost, err := getGitHubClient(http.DefaultClient, &Configuration{EnterpriseBaseURL: "https://api.ghe.example.com"})
+	require.NoError(t, err)
+	require.Equal(t, "https://api.ghe.example.com/api/v3/", apiHost.BaseURL.String())
+	require.Equal(t, "https://api.ghe.example.com/api/uploads/", apiHost.UploadURL.String())
 }

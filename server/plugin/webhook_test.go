@@ -1466,7 +1466,7 @@ func setUpReviewCommentsServer(t *testing.T, p *Plugin, handler http.HandlerFunc
 
 	config := p.getConfiguration().Clone()
 	config.EnterpriseBaseURL = ts.URL
-	config.EnterpriseUploadURL = ts.URL
+
 	p.setConfiguration(config)
 }
 
@@ -2229,11 +2229,10 @@ func newPlugin(userID string, gitHubURL string) *Plugin {
 		},
 	})
 	p.setConfiguration(&Configuration{
-		EncryptionKey:       encryptionKey,
-		GitHubOrg:           gitHubOrginization,
-		WebhookSecret:       webhookSecret,
-		EnterpriseBaseURL:   gitHubURL,
-		EnterpriseUploadURL: gitHubURL,
+		EncryptionKey:     encryptionKey,
+		GitHubOrg:         gitHubOrginization,
+		WebhookSecret:     webhookSecret,
+		EnterpriseBaseURL: gitHubURL,
 	})
 
 	_ = p.AddSubscription(
