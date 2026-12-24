@@ -3,7 +3,6 @@
 
 import {connect} from 'react-redux';
 import {bindActionCreators} from 'redux';
-import {getPost} from 'mattermost-redux/selectors/entities/posts';
 
 import manifest from '@/manifest';
 import {closeCreateIssueModal, createIssue} from '@/actions';
@@ -12,8 +11,7 @@ import CreateIssueModal from './create_issue';
 
 const mapStateToProps = (state) => {
     const {id: pluginId} = manifest;
-    const {postId, title, channelId} = state[`plugins-${pluginId}`].createIssueModal;
-    const post = (postId) ? getPost(state, postId) : null;
+    const {post, title, channelId} = state[`plugins-${pluginId}`].createIssueModal;
 
     return {
         visible: state[`plugins-${pluginId}`].isCreateIssueModalVisible,

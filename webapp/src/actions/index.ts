@@ -4,6 +4,7 @@
 import {DispatchFunc} from 'mattermost-redux/types/actions';
 
 import {ClientError} from '@mattermost/client';
+import type {Post} from '@mattermost/types/posts';
 
 import {ApiError} from '../client/client';
 import Client from '../client';
@@ -331,11 +332,11 @@ export function updateRhsState(rhsState: string) {
     };
 }
 
-export function openCreateIssueModal(postId: string) {
+export function openCreateIssueModal(post: Post) {
     return {
         type: ActionTypes.OPEN_CREATE_ISSUE_MODAL,
         data: {
-            postId,
+            post,
         },
     };
 }

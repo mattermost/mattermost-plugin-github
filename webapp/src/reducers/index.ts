@@ -201,7 +201,7 @@ const createIssueModal = (state = {} as CreateIssueModalData, action: {type: str
     case ActionTypes.OPEN_CREATE_ISSUE_MODAL_WITHOUT_POST:
         return {
             ...state,
-            postId: action.data.postId,
+            post: action.data.post,
             title: action.data.title,
             channelId: action.data.channelId,
         };
