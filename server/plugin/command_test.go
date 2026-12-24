@@ -1310,7 +1310,7 @@ func TestHandleSettings(t *testing.T) {
 			},
 			setup: func() {
 				mockKvStore.EXPECT().Set(userInfo.GitHubUsername+githubUsernameKey, gomock.Any()).Return(true, nil).Times(1)
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Settings updated.")
@@ -1325,7 +1325,7 @@ func TestHandleSettings(t *testing.T) {
 			setup: func() {
 				mockKvStore.EXPECT().Set(userInfo.GitHubUsername+githubUsernameKey, gomock.Any()).Return(false, errors.New("error setting notification")).Times(1)
 				mockAPI.On("LogWarn", "Failed to store GitHub to userID mapping", "userID", "mockUserID", "GitHub username", "mockUsername", "error", "encountered error saving github username mapping: error setting notification").Times(1)
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Settings updated.")
@@ -1339,7 +1339,7 @@ func TestHandleSettings(t *testing.T) {
 			},
 			setup: func() {
 				mockKvStore.EXPECT().Set(userInfo.GitHubUsername+githubUsernameKey, gomock.Any()).Return(true, nil).Times(1)
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 				mockKvStore.EXPECT().Delete(userInfo.GitHubUsername + githubUsernameKey).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
@@ -1354,7 +1354,7 @@ func TestHandleSettings(t *testing.T) {
 			},
 			setup: func() {
 				mockKvStore.EXPECT().Set(userInfo.GitHubUsername+githubUsernameKey, gomock.Any()).Return(true, nil).Times(1)
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 				mockKvStore.EXPECT().Delete(userInfo.GitHubUsername + githubUsernameKey).Return(errors.New("error setting notification")).Times(1)
 				mockAPI.On("LogWarn", "Failed to delete GitHub to userID mapping", "userID", "mockUserID", "GitHub username", "mockUsername", "error", "error setting notification").Times(1)
 			},
@@ -1369,7 +1369,7 @@ func TestHandleSettings(t *testing.T) {
 				settingReminders, settingOn,
 			},
 			setup: func() {
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Settings updated.")
@@ -1382,7 +1382,7 @@ func TestHandleSettings(t *testing.T) {
 				settingReminders, settingOff,
 			},
 			setup: func() {
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Settings updated.")
@@ -1395,7 +1395,7 @@ func TestHandleSettings(t *testing.T) {
 				settingReminders, settingOnChange,
 			},
 			setup: func() {
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(true, nil).Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Settings updated.")
@@ -1430,8 +1430,8 @@ func TestHandleSettings(t *testing.T) {
 				settingReminders, settingOnChange,
 			},
 			setup: func() {
-				mockKvStore.EXPECT().Set(userInfo.UserID+githubTokenKey, gomock.Any()).Return(false, errors.New("error storing user info")).Times(1)
-				mockAPI.On("LogWarn", "Failed to store github user info", "error", "error occurred while trying to store user info into KV store: error storing user info").Times(1)
+				mockKvStore.EXPECT().SetAtomicWithRetries(userInfo.UserID+githubTokenKey, gomock.Any()).Return(errors.New("error storing user info")).Times(1)
+				mockAPI.On("LogWarn", "Failed to store github user info", "error", "error storing user info").Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Failed to store settings")
