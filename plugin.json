@@ -139,7 +139,7 @@
                 "key": "ReviewTargetDays",
                 "display_name": "PR review target (days):",
                 "type": "number",
-                "default": "0",
+                "default": 0,
                 "help_text": "Optional. Number of days until a review counts as due (see PR review target day type). The start time is when you were requested as a reviewer (recorded from GitHub pull_request review_requested webhooks to this server); if unknown, the PR open date is used. When greater than zero, /github todo shows due/overdue text and the sidebar review counter can be color-coded. Set to 0 to disable."
             },
             {
@@ -177,6 +177,19 @@
                 "display_name": "Digest service user (Mattermost username):",
                 "type": "text",
                 "help_text": "Optional. Mattermost @username whose GitHub connection runs the overdue review digest (org-wide GraphQL and team lookups). Use a stable account that will stay connected to GitHub, e.g. a team lead or bot user. When empty, the plugin uses the lexicographically-first connected user, which can be hard to predict."
+            },
+            {
+                "key": "EventBusTrustedPluginIds",
+                "display_name": "Plugin event bus: trusted plugins:",
+                "type": "text",
+                "default": "com.mattermost.weave",
+                "help_text": "Comma-separated plugin IDs allowed to call GitHub actions through the plugin event bus and, when private repositories are enabled, to receive GitHub events. Leave empty to expose no actions."
+            },
+            {
+                "key": "EventBusServiceUsername",
+                "display_name": "Plugin event bus: service user (Mattermost username):",
+                "type": "text",
+                "help_text": "Optional. Mattermost @username whose GitHub connection runs actions called by trusted plugins when the acting user is a plugin bot or has not connected GitHub. When empty, such calls are refused. Actions run with this account's GitHub permissions."
             }
         ],
         "footer": "* To report an issue, make a suggestion or a contribution, [check the repository](https://github.com/mattermost/mattermost-plugin-github)."
