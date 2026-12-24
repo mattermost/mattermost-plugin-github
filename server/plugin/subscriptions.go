@@ -23,6 +23,7 @@ const (
 	flagRenderStyle           = "render-style"
 	flagFeatures              = "features"
 	flagExcludeRepository     = "exclude"
+	flagExcludeUsers          = "exclude-users"
 	SubscriptionUnavailable   = "no subscription exists for `%s` in the channel"
 	flagIncludeOnlyOrgMembers = "include-only-org-members"
 )
@@ -32,6 +33,7 @@ type SubscriptionFlags struct {
 	IncludeOnlyOrgMembers bool
 	RenderStyle           string
 	ExcludeRepository     []string
+	ExcludeUsers          []string
 }
 
 func (s *SubscriptionFlags) AddFlag(flag string, value string) error {
@@ -56,6 +58,15 @@ func (s *SubscriptionFlags) AddFlag(flag string, value string) error {
 			repos[i] = strings.TrimSpace(repos[i])
 		}
 		s.ExcludeRepository = repos
+	case flagExcludeUsers:
+		users := strings.Split(value, ",")
+		s.ExcludeUsers = make([]string, 0, len(users))
+		for _, u := range users {
+			u = strings.TrimSpace(strings.TrimPrefix(u, "@"))
+			if u != "" {
+				s.ExcludeUsers = append(s.ExcludeUsers, u)
+			}
+		}
 	}
 
 	return nil
@@ -81,6 +92,11 @@ func (s SubscriptionFlags) String() string {
 
 	if len(s.ExcludeRepository) > 0 {
 		flag := "--" + flagExcludeRepository + " " + strings.Join(s.ExcludeRepository, ",")
+		flags = append(flags, flag)
+	}
+
+	if len(s.ExcludeUsers) > 0 {
+		flag := "--" + flagExcludeUsers + " " + strings.Join(s.ExcludeUsers, ",")
 		flags = append(flags, flag)
 	}
 
@@ -194,6 +210,18 @@ func (s *Subscription) RenderStyle() string {
 
 func (s *Subscription) excludedRepoForSub(repo *github.Repository) bool {
 	return slices.Contains(s.Flags.ExcludeRepository, repo.GetFullName())
+}
+
+func (s *Subscription) ExcludedUser(sender string) bool {
+	if sender == "" {
+		return false
+	}
+	for _, u := range s.Flags.ExcludeUsers {
+		if strings.EqualFold(u, sender) || strings.EqualFold(u+"[bot]", sender) {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *Plugin) Subscribe(ctx context.Context, githubClient *github.Client, userID, owner, repo, channelID string, features Features, flags SubscriptionFlags) error {
