@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -210,4 +211,48 @@ func TestPluginV2_GetBundlePath(t *testing.T) {
 	dir, err = api.GetBundlePath()
 	require.NoError(t, err)
 	require.Equal(t, "/bundle", dir)
+}
+
+func TestPluginV2_StartsWithASettingOfTheWrongType(t *testing.T) {
+	bundleDir, err := filepath.Abs("../..")
+	require.NoError(t, err)
+	t.Setenv("MM_PLUGIN_BUNDLE_DIR", bundleDir)
+
+	// Core sends the defaults of the manifest, and the default of ReviewTargetDays is a string.
+	config := map[string]any{}
+	for _, setting := range plugin.Manifest.SettingsSchema.Settings {
+		if setting.Default != nil {
+			config[strings.ToLower(setting.Key)] = setting.Default
+		}
+	}
+	require.Equal(t, "0", config["reviewtargetdays"])
+	config["webhooksecret"] = "test-webhook-secret"
+	config["encryptionkey"] = "12345678901234567890123456789012"
+
+	fg, err := sdktest.NewFakeGateway()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = fg.Close() })
+	fg.SetPluginConfig(config)
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	gs := grpc.NewServer()
+	pb.RegisterCoreGatewayServiceServer(gs, fg)
+	go func() { _ = gs.Serve(lis) }()
+	t.Cleanup(gs.Stop)
+
+	logs := &logBuffer{}
+	adapter := NewAdapter()
+	adapter.SetRuntime(&sdk.Runtime{Gateway: sdk.NewInsecureGatewayClient(lis.Addr().String()), Logger: slog.New(slog.NewTextHandler(logs, nil))})
+	require.NoError(t, adapter.OnConfigurationChange(context.Background()))
+	require.NoError(t, adapter.OnActivate(context.Background()))
+	t.Cleanup(func() { _ = adapter.OnDeactivate(context.Background()) })
+	require.Contains(t, logs.String(), "setting=reviewtargetdays")
+
+	var got plugin.Configuration
+	require.NoError(t, adapter.ensureAPI().LoadPluginConfiguration(&got))
+	require.Zero(t, got.ReviewTargetDays)
+	require.Equal(t, "test-webhook-secret", got.WebhookSecret)
+	require.Equal(t, "12345678901234567890123456789012", got.EncryptionKey)
+	require.Equal(t, "calendar", got.ReviewTargetDayType)
+	require.True(t, got.EnableLeftSidebar)
 }
