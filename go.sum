@@ -143,10 +143,10 @@ github.com/mattermost/ldap v0.0.0-20261127163108-9606c04d9e53 h1:cW2OXYTx4NlA3Fm
 github.com/mattermost/ldap v0.0.0-20261127163108-9606c04d9e53/go.mod h1:b3W3F1FcfECLoM7w9X/TwKwiilKOoOuOo8JU8jSzHB4=
 github.com/mattermost/logr/v2 v2.0.26 h1:2ic2yFJT5GcHuA4pkh99InTirwcSZWbzyiCHl5w/3TQ=
 github.com/mattermost/logr/v2 v2.0.26/go.mod h1:Qb9f3ZWUa1cwKPYnAunXk5FBDBNCb6vogQDnsEjOyuM=
-github.com/mattermost/mattermost/server/public v0.6.2-0.20261224094038-f65294413a7e h1:svwdjdDjaLuL3BshZWambAhjSdYuxro9sFlNNQmOSfo=
-github.com/mattermost/mattermost/server/public v0.6.2-0.20261224094038-f65294413a7e/go.mod h1:XMJJi/UoVDrMx8pYkVMQipeTOxboJhkzhEpZJeHrti0=
-github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261224094038-f65294413a7e h1:b9W88U4V7hG9VOaFGOAmLVZlL+t1HpQD3mubvx3soCk=
-github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261224094038-f65294413a7e/go.mod h1:7ffTj4IUEeA6DPRQ4jLv+hXWgu45uDpQWY+DG6lW2gI=
+github.com/mattermost/mattermost/server/public v0.6.2-0.20261225000740-841270f3a761 h1:Kbtv5tD2RtmxQ3UVQCDdUjkcTL5V9AUh1kxC1B72fJQ=
+github.com/mattermost/mattermost/server/public v0.6.2-0.20261225000740-841270f3a761/go.mod h1:XMJJi/UoVDrMx8pYkVMQipeTOxboJhkzhEpZJeHrti0=
+github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261225000740-841270f3a761 h1:pf2OWmEjBDrpq7n9EcYCbfwEIXsi+2Mc6j51bsRGWKQ=
+github.com/mattermost/mattermost/server/public/pluginv2 v0.0.0-20261225000740-841270f3a761/go.mod h1:7ffTj4IUEeA6DPRQ4jLv+hXWgu45uDpQWY+DG6lW2gI=
 github.com/mattermost/xml-roundtrip-validator v0.1.0 h1:RXbVD2UAl7A7nOTR4u7E3ILa4IbtvKBHw64LDsmu9hU=
 github.com/mattermost/xml-roundtrip-validator v0.1.0/go.mod h1:qccnGMcpgwcNaBnxqpJpWWUiPNr5H3O8eDgGV9gT5To=
 github.com/mattn/go-colorable v0.1.9/go.mod h1:u6P/XSegPjTcexA+o6vUJrdnUu04hMope9wVRipJSqc=
