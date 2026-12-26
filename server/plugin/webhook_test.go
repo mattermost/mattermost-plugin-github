@@ -134,6 +134,34 @@ func TestPostPushEvent(t *testing.T) {
 	}
 }
 
+func TestPostPushEventRenderStyle(t *testing.T) {
+	mockKVStore, mockAPI, _, _, _ := GetTestSetup(t)
+	p := getPluginTest(mockAPI, mockKVStore)
+	mockAPI.ExpectedCalls = nil
+
+	mockKVStore.EXPECT().Get(SubscriptionsKey, gomock.Any()).DoAndReturn(setupMockSubscriptions(map[string][]*Subscription{
+		"mockorg/mockrepo": {
+			{ChannelID: "default", Features: Features("pushes"), Repository: MockOrgRepo},
+			{ChannelID: "skip-body", Features: Features("pushes"), Flags: SubscriptionFlags{RenderStyle: "skip-body"}, Repository: MockOrgRepo},
+		},
+	})).Times(1)
+
+	messages := map[string]string{}
+	mockAPI.On("CreatePost", mock.Anything).Run(func(args mock.Arguments) {
+		post := args.Get(0).(*model.Post)
+		messages[post.ChannelId] = post.Message
+	}).Return(&model.Post{}, nil).Times(2)
+
+	event := GetMockPushEvent()
+	event.Commits[0].Message = new("Initial commit\n\nCommit body")
+	p.postPushEvent(event)
+
+	mockAPI.AssertExpectations(t)
+	require.Contains(t, messages["default"], "Commit body")
+	require.Contains(t, messages["skip-body"], "Initial commit")
+	require.NotContains(t, messages["skip-body"], "Commit body")
+}
+
 func TestPostCreateEvent(t *testing.T) {
 	tests := []struct {
 		name        string

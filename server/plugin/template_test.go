@@ -649,7 +649,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a10867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", GetEventWithRenderConfig(&github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
 			Forced: new(false),
@@ -665,7 +665,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 			},
 			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
 			Ref:     new("refs/heads/branch"),
-		})
+		}, nil))
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
 	})
@@ -676,7 +676,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a10867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", GetEventWithRenderConfig(&github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
 			Forced: new(true),
@@ -692,7 +692,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 			},
 			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
 			Ref:     new("refs/heads/branch"),
-		})
+		}, nil))
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
 	})
@@ -704,7 +704,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a20867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240) Merge master - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", GetEventWithRenderConfig(&github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
 			Forced: new(false),
@@ -728,7 +728,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 			},
 			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
 			Ref:     new("refs/heads/branch"),
-		})
+		}, nil))
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
 	})
@@ -741,7 +741,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a30867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a30867b14bb761a232cd80139fbd4c0d33264240) Fix build - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", GetEventWithRenderConfig(&github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
 			Forced: new(false),
@@ -773,7 +773,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 			},
 			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
 			Ref:     new("refs/heads/branch"),
-		})
+		}, nil))
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
 	})
@@ -789,7 +789,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a10867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - lion
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", GetEventWithRenderConfig(&github.PushEvent{
 			Repo:   &pushEventRepository,
 			Sender: &user,
 			Forced: new(false),
@@ -808,9 +808,67 @@ func TestPushedCommitsTemplate(t *testing.T) {
 			},
 			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
 			Ref:     new("refs/heads/branch"),
-		})
+		}, nil))
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
+	})
+
+	t.Run("commit message with a body", func(t *testing.T) {
+		event := &github.PushEvent{
+			Repo:   &pushEventRepository,
+			Sender: &user,
+			Forced: new(false),
+			Commits: []*github.HeadCommit{
+				{
+					ID:      new("a10867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Leverage git-get-head\n\nReplaces the custom lookup."),
+					Committer: &github.CommitAuthor{
+						Name: new("panda"),
+					},
+				},
+				{
+					ID:      new("a20867b14bb761a232cd80139fbd4c0d33264240"),
+					URL:     new("https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
+					Message: new("Merge master"),
+					Committer: &github.CommitAuthor{
+						Name: new("panda"),
+					},
+				},
+			},
+			Compare: new("https://github.com/mattermost/mattermost-plugin-github/compare/master...branch"),
+			Ref:     new("refs/heads/branch"),
+		}
+
+		full := `
+[panda](https://github.com/panda) pushed [2 new commits](https://github.com/mattermost/mattermost-plugin-github/compare/master...branch) to [\[mattermost-plugin-github:branch\]](https://github.com/mattermost/mattermost-plugin-github/tree/branch):
+[` + "`a10867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head
+
+Replaces the custom lookup. - panda
+[` + "`a20867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240) Merge master - panda
+`
+
+		titlesOnly := `
+[panda](https://github.com/panda) pushed [2 new commits](https://github.com/mattermost/mattermost-plugin-github/compare/master...branch) to [\[mattermost-plugin-github:branch\]](https://github.com/mattermost/mattermost-plugin-github/tree/branch):
+[` + "`a10867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - panda
+[` + "`a20867`" + `](https://github.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240) Merge master - panda
+`
+
+		for style, expected := range map[string]string{
+			"":          full,
+			"default":   full,
+			"skip-body": titlesOnly,
+			"collapsed": titlesOnly,
+		} {
+			t.Run("render style "+style, func(t *testing.T) {
+				actual, err := renderTemplate("pushedCommits", &EventWithRenderConfig{
+					Event:  event,
+					Config: RenderConfig{Style: style},
+				})
+				require.NoError(t, err)
+				require.Equal(t, expected, actual)
+			})
+		}
 	})
 }
 
