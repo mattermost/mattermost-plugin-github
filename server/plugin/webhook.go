@@ -751,11 +751,6 @@ func (p *Plugin) postPushEvent(event *github.PushEvent) {
 	}
 
 	setShowAuthorInCommitNotification(p.configuration.ShowAuthorInCommitNotification)
-	pushedCommitsMessage, err := renderTemplate("pushedCommits", event)
-	if err != nil {
-		p.client.Log.Warn("Failed to render template", "error", err.Error())
-		return
-	}
 
 	for _, sub := range subs {
 		if !sub.Pushes() {
@@ -768,6 +763,12 @@ func (p *Plugin) postPushEvent(event *github.PushEvent) {
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
 			continue
+		}
+
+		pushedCommitsMessage, err := renderTemplate("pushedCommits", GetEventWithRenderConfig(event, sub))
+		if err != nil {
+			p.client.Log.Warn("Failed to render template", "error", err.Error())
+			return
 		}
 
 		post := p.makeBotPost(pushedCommitsMessage, "custom_git_push")

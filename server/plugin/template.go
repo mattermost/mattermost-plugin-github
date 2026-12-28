@@ -334,9 +334,9 @@ Reviewers: {{range $i, $el := .RequestedReviewers -}} {{- if $i}}, {{end}}{{temp
 `))
 
 	template.Must(masterTemplate.New("pushedCommits").Funcs(funcMap).Parse(`
-{{template "user" .GetSender}} {{if .GetForced}}force-{{end}}pushed [{{len .Commits}} new commit{{if ne (len .Commits) 1}}s{{end}}]({{.GetCompare}}) to [\[{{.GetRepo.GetFullName}}:{{.GetRef | trimRef}}\]]({{.GetRepo.GetHTMLURL}}/tree/{{.GetRef | trimRef}}):
-{{range .Commits -}}
-[` + "`{{.GetID | substr 0 6}}`" + `]({{.GetURL}}) {{.GetMessage}} - {{with . | commitAuthor}}{{.GetName}}{{end}}
+{{template "user" .Event.GetSender}} {{if .Event.GetForced}}force-{{end}}pushed [{{len .Event.Commits}} new commit{{if ne (len .Event.Commits) 1}}s{{end}}]({{.Event.GetCompare}}) to [\[{{.Event.GetRepo.GetFullName}}:{{.Event.GetRef | trimRef}}\]]({{.Event.GetRepo.GetHTMLURL}}/tree/{{.Event.GetRef | trimRef}}):
+{{range .Event.Commits -}}
+[` + "`{{.GetID | substr 0 6}}`" + `]({{.GetURL}}) {{if or (eq $.Config.Style "skip-body") (eq $.Config.Style "collapsed")}}{{.GetMessage | splitList "\n" | first | trim}}{{else}}{{.GetMessage}}{{end}} - {{with . | commitAuthor}}{{.GetName}}{{end}}
 {{end -}}
 `))
 
