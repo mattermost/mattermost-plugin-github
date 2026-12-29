@@ -2357,6 +2357,31 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 			expectChannel: "channel1",
 			failFirstPost: true,
 		},
+		{
+			name:         "merged PR label match posts once without linked issue lookup",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:        getMockMergedPREvent([]string{"bug"}),
+			expectPosts:  1,
+			expectLinked: false,
+			assertQuery:  false,
+		},
+		{
+			name:         "pulls subscription matches linked issue label on merged PR",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":"mockorg/mockrepo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls,label:\"bug\""},
+				},
+			},
+			event:        getMockMergedPREvent(nil),
+			expectPosts:  1,
+			expectLinked: true,
+		},
 	}
 
 	for _, tc := range tests {
@@ -2444,6 +2469,10 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 			}
 			if tc.expectLinked && len(successPosts) > 0 {
 				assert.Contains(t, successPosts[len(successPosts)-1].Message, "Linked issue: [#12 Fix bug](https://github.com/mockOrg/mockRepo/issues/12) (`bug`)")
+			}
+			if !tc.expectLinked && tc.name == "merged PR label match posts once without linked issue lookup" && len(successPosts) > 0 {
+				assert.NotContains(t, successPosts[0].Message, "Linked issue:")
+				assert.False(t, querySeen)
 			}
 			if tc.expectChannel != "" && len(successPosts) > 0 {
 				assert.Equal(t, tc.expectChannel, successPosts[len(successPosts)-1].ChannelId)
