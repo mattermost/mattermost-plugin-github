@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -2275,6 +2276,9 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 		event         *github.PullRequestEvent
 		expectPosts   int
 		expectLinked  bool
+		expectChannel string
+		failFirstPost bool
+		assertQuery   bool
 	}{
 		{
 			name:         "same-repo linked issue label match posts once with linked issue line",
@@ -2287,10 +2291,22 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 			event:        getMockMergedPREvent(nil),
 			expectPosts:  1,
 			expectLinked: true,
+			assertQuery:  true,
 		},
 		{
 			name:         "linked issue in different repo with matching label does not post",
 			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/other/repo/issues/12","repository":{"nameWithOwner":"other/repo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:       getMockMergedPREvent(nil),
+			expectPosts: 0,
+		},
+		{
+			name:         "linked issue with empty repository is skipped",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":""},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
 			subscriptions: map[string][]*Subscription{
 				"mockorg/mockrepo": {
 					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
@@ -2323,14 +2339,45 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 					{ChannelID: "channel2", CreatorID: "user1", Features: "pulls_merged"},
 				},
 			},
-			event:       getMockMergedPREvent(nil),
-			expectPosts: 1,
+			event:         getMockMergedPREvent(nil),
+			expectPosts:   1,
+			expectChannel: "channel2",
+		},
+		{
+			name:         "create post failure falls back to another matching subscription",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":"mockorg/mockrepo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged"},
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:         getMockMergedPREvent(nil),
+			expectPosts:   1,
+			expectChannel: "channel1",
+			failFirstPost: true,
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			gql := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			var queryVars struct {
+				Owner  string `json:"owner"`
+				Name   string `json:"name"`
+				Number int    `json:"number"`
+			}
+			querySeen := false
+			gql := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Variables struct {
+						Owner  string `json:"owner"`
+						Name   string `json:"name"`
+						Number int    `json:"number"`
+					} `json:"variables"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				queryVars = body.Variables
+				querySeen = true
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(tc.linkedIssues))
 			}))
@@ -2361,22 +2408,52 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 				}
 			}
 			var posts []*model.Post
+			postCalls := 0
 			mockAPI.On("CreatePost", mock.AnythingOfType("*model.Post")).Run(func(args mock.Arguments) {
+				postCalls++
 				post := args.Get(0).(*model.Post)
 				posts = append(posts, &model.Post{ChannelId: post.ChannelId, Message: post.Message, Props: post.Props, Type: post.Type})
-			}).Return(&model.Post{}, nil).Maybe()
+			}).Return(func(*model.Post) *model.Post { return &model.Post{} }, func(*model.Post) *model.AppError {
+				if tc.failFirstPost && postCalls == 1 {
+					return &model.AppError{Message: "boom"}
+				}
+				return nil
+			}).Maybe()
 			p.SetAPI(mockAPI)
 			p.client = pluginapi.NewClient(p.API, p.Driver)
 
 			require.NoError(t, p.StoreSubscriptions(&Subscriptions{Repositories: tc.subscriptions}))
 
 			p.postPullRequestEvent(tc.event)
-			require.Len(t, posts, tc.expectPosts)
-			if tc.expectLinked && len(posts) > 0 {
-				assert.Contains(t, posts[0].Message, "Linked issue: [#12 Fix bug](https://github.com/mockOrg/mockRepo/issues/12) (`bug`)")
+			if tc.failFirstPost {
+				assert.Len(t, posts, 2, "expected attempted post plus fallback post")
+			}
+			successPosts := make([]*model.Post, 0, len(posts))
+			for i, post := range posts {
+				if tc.failFirstPost && i == 0 {
+					continue
+				}
+				successPosts = append(successPosts, post)
+			}
+			require.Len(t, successPosts, tc.expectPosts)
+			if tc.assertQuery {
+				require.True(t, querySeen)
+				assert.Equal(t, "mockOrg", queryVars.Owner)
+				assert.Equal(t, "mockRepo", queryVars.Name)
+				assert.Equal(t, 42, queryVars.Number)
+			}
+			if tc.expectLinked && len(successPosts) > 0 {
+				assert.Contains(t, successPosts[len(successPosts)-1].Message, "Linked issue: [#12 Fix bug](https://github.com/mockOrg/mockRepo/issues/12) (`bug`)")
+			}
+			if tc.expectChannel != "" && len(successPosts) > 0 {
+				assert.Equal(t, tc.expectChannel, successPosts[len(successPosts)-1].ChannelId)
+			}
+			if tc.failFirstPost {
+				require.Len(t, posts, 2)
+				assert.Contains(t, posts[0].Message, "Linked issue: [#12 Fix bug]")
+				assert.NotContains(t, posts[1].Message, "Linked issue:")
 			}
 			if tc.name == "linked-issue lookup failure does not block other subscriptions" && len(posts) > 0 {
-				assert.Equal(t, "channel2", posts[0].ChannelId)
 				assert.NotContains(t, posts[0].Message, "Linked issue:")
 			}
 		})
