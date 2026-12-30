@@ -84,10 +84,11 @@ type FilteredNotification struct {
 }
 
 type SidebarContent struct {
-	PRs         []*graphql.GithubPRDetails `json:"prs"`
-	Reviews     []*graphql.GithubPRDetails `json:"reviews"`
-	Assignments []*github.Issue            `json:"assignments"`
-	Unreads     []*FilteredNotification    `json:"unreads"`
+	PRs          []*graphql.GithubPRDetails `json:"prs"`
+	Reviews      []*graphql.GithubPRDetails `json:"reviews"`
+	Assignments  []*github.Issue            `json:"assignments"`
+	Unreads      []*FilteredNotification    `json:"unreads"`
+	UnreadsError string                     `json:"unreads_error,omitempty"`
 }
 
 type Context struct {
@@ -182,6 +183,7 @@ func (p *Plugin) initializeAPI() {
 	apiRouter.HandleFunc("/issue", p.checkAuth(p.attachUserContext(p.getIssueByNumber), ResponseTypePlain)).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/pr", p.checkAuth(p.attachUserContext(p.getPrByNumber), ResponseTypePlain)).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/lhs-content", p.checkAuth(p.attachUserContext(p.getSidebarContent), ResponseTypePlain)).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/notifications/mark-read", p.checkAuth(p.attachUserContext(p.markNotificationRead), ResponseTypePlain)).Methods(http.MethodPost)
 
 	apiRouter.HandleFunc("/config", checkPluginRequest(p.getConfig)).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/token", checkPluginRequest(p.getToken)).Methods(http.MethodGet)
@@ -712,7 +714,7 @@ func (p *Plugin) getMentions(c *UserContext, w http.ResponseWriter, r *http.Requ
 	p.writeJSON(w, result.Issues)
 }
 
-func (p *Plugin) getUnreadsData(c *UserContext) []*FilteredNotification {
+func (p *Plugin) getUnreadsData(c *UserContext) ([]*FilteredNotification, error) {
 	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
 	var notifications []*github.Notification
 	var err error
@@ -725,7 +727,7 @@ func (p *Plugin) getUnreadsData(c *UserContext) []*FilteredNotification {
 	})
 	if cErr != nil {
 		c.Log.WithError(cErr).Warnf("Failed to list notifications")
-		return nil
+		return nil, cErr
 	}
 
 	filteredNotifications := []*FilteredNotification{}
@@ -752,7 +754,7 @@ func (p *Plugin) getUnreadsData(c *UserContext) []*FilteredNotification {
 		})
 	}
 
-	return filteredNotifications
+	return filteredNotifications, nil
 }
 
 func (p *Plugin) getPrsDetails(c *UserContext, w http.ResponseWriter, r *http.Request) {
@@ -1138,11 +1140,18 @@ func (p *Plugin) getSidebarData(c *UserContext) (*SidebarContent, error) {
 
 	p.enrichReviewsWithSLAStart(reviewResp, c.GHInfo.GitHubUsername)
 
+	unreads, unreadsErr := p.getUnreadsData(c)
+	unreadsError := ""
+	if unreadsErr != nil && !isGitHubAuthFailure(unreadsErr) {
+		unreadsError = unreadsErr.Error()
+	}
+
 	return &SidebarContent{
-		PRs:         openPRResp,
-		Assignments: assignmentResp,
-		Reviews:     reviewResp,
-		Unreads:     p.getUnreadsData(c),
+		PRs:          openPRResp,
+		Assignments:  assignmentResp,
+		Reviews:      reviewResp,
+		Unreads:      unreads,
+		UnreadsError: unreadsError,
 	}, err
 }
 
@@ -1158,6 +1167,46 @@ func (p *Plugin) getSidebarContent(c *UserContext, w http.ResponseWriter, r *htt
 	}
 
 	p.writeJSON(w, sidebarContent)
+}
+
+func (p *Plugin) markNotificationRead(c *UserContext, w http.ResponseWriter, r *http.Request) {
+	type MarkNotificationReadRequest struct {
+		ID string `json:"id"`
+	}
+
+	req := &MarkNotificationReadRequest{}
+	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
+		c.Log.WithError(err).Warnf("Error decoding mark notification read request")
+		p.writeAPIError(w, &APIErrorResponse{Message: "invalid request body", StatusCode: http.StatusBadRequest})
+		return
+	}
+	if req.ID == "" {
+		p.writeAPIError(w, &APIErrorResponse{Message: "missing notification id", StatusCode: http.StatusBadRequest})
+		return
+	}
+	if _, err := strconv.ParseInt(req.ID, 10, 64); err != nil {
+		p.writeAPIError(w, &APIErrorResponse{Message: "invalid notification id", StatusCode: http.StatusBadRequest})
+		return
+	}
+
+	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
+	resp, err := githubClient.Activity.MarkThreadRead(c.Ctx, req.ID)
+	if err != nil {
+		if isGitHubAuthFailure(err) {
+			p.handleAuthFailure(c.GHInfo, err)
+		}
+		c.Log.WithError(err).Warnf("Failed to mark GitHub notification thread as read", "notification_id", req.ID)
+		p.writeAPIError(w, &APIErrorResponse{Message: "failed to mark notification as read", StatusCode: http.StatusInternalServerError})
+		return
+	}
+	if resp != nil && resp.StatusCode != http.StatusResetContent && resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+		p.writeAPIError(w, &APIErrorResponse{Message: "failed to mark notification as read", StatusCode: resp.StatusCode})
+		return
+	}
+
+	p.writeJSON(w, struct {
+		Status string `json:"status"`
+	}{Status: "OK"})
 }
 
 func (p *Plugin) postToDo(c *UserContext, w http.ResponseWriter, r *http.Request) {

@@ -7,6 +7,7 @@ import * as CSS from 'csstype';
 
 import {Badge, Tooltip, OverlayTrigger} from 'react-bootstrap';
 import {makeStyleFromTheme, changeOpacity} from 'mattermost-redux/utils/theme_utils';
+
 import {GitPullRequestIcon, IssueOpenedIcon, IconProps, CalendarIcon, PersonIcon, FileDiffIcon} from '@primer/octicons-react';
 
 import {GithubItemsProps, GithubLabel, GithubItem, Review} from '../../types/github_types';
@@ -39,6 +40,29 @@ const notificationReasons = {
 function GithubItems(props: GithubItemsProps) {
     const style = getStyle(props.theme);
     const showReviewSLA = Boolean(props.showReviewSLA && props.reviewTargetDays && props.reviewTargetDays > 0);
+    const [dismissingId, setDismissingId] = React.useState<string | null>(null);
+    const [dismissError, setDismissError] = React.useState<{id: string; message: string} | null>(null);
+
+    const handleDismiss = async (id?: string | number) => {
+        if (!props.onDismiss || id == null || dismissingId !== null) {
+            return;
+        }
+        const idStr = String(id);
+        setDismissingId(idStr);
+        setDismissError(null);
+        try {
+            const result = await props.onDismiss(idStr);
+            if (result && (result as {error?: unknown}).error) {
+                setDismissError({id: idStr, message: 'Could not mark notification as read. Try again.'});
+            } else if (result && (result as {refreshError?: unknown}).refreshError) {
+                setDismissError({id: idStr, message: 'Notification marked as read, but refresh failed. Click Refresh.'});
+            }
+        } catch {
+            setDismissError({id: idStr, message: 'Could not mark notification as read. Try again.'});
+        } finally {
+            setDismissingId(null);
+        }
+    };
 
     return props.items.length > 0 ? props.items.map((item) => {
         let repoName = '';
@@ -270,16 +294,46 @@ function GithubItems(props: GithubItemsProps) {
             );
         }
 
+        const canDismiss = Boolean(props.canDismiss && props.onDismiss && item.id != null);
+        const isDismissing = canDismiss && dismissingId === String(item.id);
         return (
             <div
                 key={item.id}
                 style={style.container}
             >
-                <div>
-                    <strong>
+                <div style={style.titleRow}>
+                    <strong style={style.titleContent}>
                         {title}{hasConflict}{status}
                     </strong>
+                    {canDismiss && (
+                        <OverlayTrigger
+                            key={'githubRHSNotificationDismiss' + item.id}
+                            placement='top'
+                            overlay={(
+                                <Tooltip id={'githubRHSNotificationDismissTooltip' + item.id}>
+                                    {'Mark as read'}
+                                </Tooltip>
+                            )}
+                        >
+                            <button
+                                type='button'
+                                aria-label='Mark notification as read'
+                                className='btn btn-link'
+                                style={style.dismissButton}
+                                disabled={dismissingId !== null}
+                                onClick={() => handleDismiss(item.id)}
+                            >
+                                <i className={'fa ' + (isDismissing ? 'fa-spinner fa-spin' : 'fa-check')}/>
+                            </button>
+                        </OverlayTrigger>
+                    )}
                 </div>
+                {props.canDismiss && dismissError && dismissError.id === String(item.id) && dismissingId === null && (
+                    <div
+                        role='alert'
+                        style={style.dismissError}
+                    >{dismissError.message}</div>
+                )}
                 <div>
                     {number} <span className='light'>{'(' + repoName + ')'}</span>
                 </div>
@@ -326,6 +380,27 @@ const getStyle = makeStyleFromTheme((theme) => {
         container: {
             padding: '15px',
             borderTop: `1px solid ${changeOpacity(theme.centerChannelColor, 0.2)}`,
+        },
+        titleRow: {
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '8px',
+        },
+        titleContent: {
+            minWidth: 0,
+        },
+        dismissButton: {
+            color: changeOpacity(theme.centerChannelColor, 0.65),
+            padding: '0 0 0 8px',
+            lineHeight: 1,
+            fontSize: '14px',
+            textDecoration: 'none',
+        },
+        dismissError: {
+            marginTop: '6px',
+            color: theme.dndIndicator,
+            fontSize: '12px',
         },
         itemTitle: {
             color: theme.centerChannelColor,

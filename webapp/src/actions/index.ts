@@ -145,8 +145,11 @@ export function getRepos(channelId: string) {
     };
 }
 
+let sidebarRequestSeq = 0;
+
 export function getSidebarContent() {
     return async (dispatch: DispatchFunc) => {
+        const requestId = ++sidebarRequestSeq;
         try {
             const data = await Client.getSidebarContent();
 
@@ -155,11 +158,39 @@ export function getSidebarContent() {
                 return {error: data};
             }
 
+            if (requestId !== sidebarRequestSeq) {
+                return {data};
+            }
+
             dispatch({
                 type: ActionTypes.RECEIVED_SIDEBAR_CONTENT,
                 data,
             });
 
+            if (data && (data as {unreads_error?: string}).unreads_error) {
+                return {data, error: new Error((data as {unreads_error: string}).unreads_error)};
+            }
+            return {data};
+        } catch (e) {
+            return {error: e as ClientError};
+        }
+    };
+}
+
+export function markNotificationRead(id: string) {
+    return async (dispatch: DispatchFunc) => {
+        try {
+            const data = await Client.markNotificationRead(id);
+
+            if (isAPIError(data)) {
+                await checkAndHandleNotConnected(data)(dispatch);
+                return {error: data};
+            }
+
+            const refresh = await dispatch(getSidebarContent());
+            if (refresh && (refresh as {error?: unknown}).error) {
+                return {data, refreshError: (refresh as {error: unknown}).error};
+            }
             return {data};
         } catch (e) {
             return {error: e as ClientError};
