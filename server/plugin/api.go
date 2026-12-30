@@ -1176,6 +1176,10 @@ func (p *Plugin) markNotificationRead(c *UserContext, w http.ResponseWriter, r *
 		p.writeAPIError(w, &APIErrorResponse{Message: "missing notification id", StatusCode: http.StatusBadRequest})
 		return
 	}
+	if _, err := strconv.ParseInt(req.ID, 10, 64); err != nil {
+		p.writeAPIError(w, &APIErrorResponse{Message: "invalid notification id", StatusCode: http.StatusBadRequest})
+		return
+	}
 
 	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
 	resp, err := githubClient.Activity.MarkThreadRead(c.Ctx, req.ID)

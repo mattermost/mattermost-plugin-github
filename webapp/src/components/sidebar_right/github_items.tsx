@@ -8,10 +8,7 @@ import * as CSS from 'csstype';
 import {Badge, Tooltip, OverlayTrigger} from 'react-bootstrap';
 import {makeStyleFromTheme, changeOpacity} from 'mattermost-redux/utils/theme_utils';
 
-// @ts-ignore - @primer/octicons-react types are not installed in webapp
-import {GitPullRequestIcon, IssueOpenedIcon, CalendarIcon, FileDiffIcon, PersonIcon} from '@primer/octicons-react';
-
-type IconProps = {size?: 'small' | 'medium' | number; verticalAlign?: string};
+import {GitPullRequestIcon, IssueOpenedIcon, IconProps, CalendarIcon, PersonIcon, FileDiffIcon} from '@primer/octicons-react';
 
 import {GithubItemsProps, GithubLabel, GithubItem, Review} from '../../types/github_types';
 
@@ -44,7 +41,7 @@ function GithubItems(props: GithubItemsProps) {
     const style = getStyle(props.theme);
     const showReviewSLA = Boolean(props.showReviewSLA && props.reviewTargetDays && props.reviewTargetDays > 0);
     const [dismissingId, setDismissingId] = React.useState<string | null>(null);
-    const [dismissError, setDismissError] = React.useState<string | null>(null);
+    const [dismissError, setDismissError] = React.useState<{id: string; message: string} | null>(null);
 
     const handleDismiss = async (id?: string | number) => {
         if (!props.onDismiss || id == null || dismissingId !== null) {
@@ -56,12 +53,12 @@ function GithubItems(props: GithubItemsProps) {
         try {
             const result = await props.onDismiss(idStr);
             if (result && (result as {error?: unknown}).error) {
-                setDismissError('Could not mark notification as read. Try again.');
+                setDismissError({id: idStr, message: 'Could not mark notification as read. Try again.'});
             } else if (result && (result as {refreshError?: unknown}).refreshError) {
-                setDismissError('Notification marked as read, but refresh failed. Click Refresh.');
+                setDismissError({id: idStr, message: 'Notification marked as read, but refresh failed. Click Refresh.'});
             }
         } catch {
-            setDismissError('Could not mark notification as read. Try again.');
+            setDismissError({id: idStr, message: 'Could not mark notification as read. Try again.'});
         } finally {
             setDismissingId(null);
         }
@@ -329,11 +326,11 @@ function GithubItems(props: GithubItemsProps) {
                         </OverlayTrigger>
                     )}
                 </div>
-                {dismissError && props.canDismiss && dismissingId === null && (
+                {props.canDismiss && dismissError && dismissError.id === String(item.id) && dismissingId === null && (
                     <div
                         role='alert'
                         style={style.dismissError}
-                    >{dismissError}</div>
+                    >{dismissError.message}</div>
                 )}
                 <div>
                     {number} <span className='light'>{'(' + repoName + ')'}</span>
