@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,6 +61,29 @@ func TestIsValid(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestConfigurationUnmarshalReviewTargetDays(t *testing.T) {
+	for raw, expected := range map[string]int{
+		`5`:     5,
+		`"0"`:   0,
+		`"3"`:   3,
+		`" 7 "`: 7,
+		`""`:    0,
+		`null`:  0,
+		`"abc"`: 0,
+	} {
+		var config Configuration
+		err := json.Unmarshal([]byte(`{"githuborg":"mattermost","enableprivaterepo":true,"reviewtargetdays":`+raw+`}`), &config)
+		require.NoError(t, err, raw)
+		assert.Equal(t, expected, config.ReviewTargetDays, raw)
+		assert.Equal(t, "mattermost", config.GitHubOrg, "other settings still load")
+		assert.True(t, config.EnablePrivateRepo, "other settings still load")
+	}
+
+	var config Configuration
+	require.NoError(t, json.Unmarshal([]byte(`{"githuborg":"mattermost"}`), &config))
+	assert.Zero(t, config.ReviewTargetDays)
 }
 
 func TestSetDefaults(t *testing.T) {

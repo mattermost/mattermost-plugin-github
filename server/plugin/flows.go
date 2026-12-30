@@ -643,23 +643,9 @@ func (fm *FlowManager) submitWebhook(f *flow.Flow, submitted map[string]any) (fl
 		return "", nil, nil, errors.New("invalid format")
 	}
 
-	webhookEvents := []string{"create", "delete", "issue_comment", "issues", "pull_request", "pull_request_review", "pull_request_review_comment", "push", "star", "workflow_job", "workflow_run", "discussion", "discussion_comment", "release"}
-
 	webHookURL, err := buildPluginURL(fm.client, "webhook")
 	if err != nil {
 		fm.client.Log.Warn("Failed to build webHookURL", "err", err)
-	}
-
-	webhookConfig := map[string]any{
-		"content_type": "json",
-		"insecure_ssl": "0",
-		"secret":       config.WebhookSecret,
-		"url":          webHookURL,
-	}
-
-	hook := &github.Hook{
-		Events: webhookEvents,
-		Config: webhookConfig,
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 28*time.Second) // HTTP request times out after 30 seconds
@@ -671,60 +657,54 @@ func (fm *FlowManager) submitWebhook(f *flow.Flow, submitted map[string]any) (fl
 	}
 
 	ch := fm.pingBroker.SubscribePings()
+	defer fm.pingBroker.UnsubscribePings(ch)
 
-	var resp *github.Response
-	var fullName string
-	var repoOrOrg string
-	var cErr error
-	if repo == "" {
-		fullName = org
-		repoOrOrg = "organization"
-		cErr = fm.useGitHubClient(&GitHubUserInfo{UserID: f.UserID}, func(info *GitHubUserInfo, token *oauth2.Token) error {
-			hook, resp, err = ghClient.Organizations.CreateHook(ctx, org, hook)
-			if err != nil {
-				return err
-			}
-			return nil
-		})
-	} else {
-		fullName = org + "/" + repo
-		repoOrOrg = "repository"
-		cErr = fm.useGitHubClient(&GitHubUserInfo{UserID: f.UserID}, func(info *GitHubUserInfo, token *oauth2.Token) error {
-			hook, resp, err = ghClient.Repositories.CreateHook(ctx, org, repo, hook)
-			if err != nil {
-				return err
-			}
-			return nil
-		})
+	setup := &webhookSetup{
+		ctx:    ctx,
+		client: ghClient,
+		call: func(run func() error) error {
+			return fm.useGitHubClient(&GitHubUserInfo{UserID: f.UserID}, func(_ *GitHubUserInfo, _ *oauth2.Token) error { return run() })
+		},
+		hookURL: webHookURL,
+		secret:  config.WebhookSecret,
 	}
 
-	if resp.StatusCode == http.StatusNotFound {
-		err = errors.Errorf("It seems like you don't have privileges to create webhooks in %s. Ask an admin of that %s to run /github setup webhook for you.", fullName, repoOrOrg)
-		return "", nil, nil, cErr
+	fullName, repoOrOrg := org, "organization"
+	if repo != "" {
+		fullName, repoOrOrg = org+"/"+repo, "repository"
 	}
 
-	if cErr != nil {
+	// An administrator asked for this webhook, so a repository webhook is created even when the
+	// organization's webhooks can't be checked.
+	result, err := setup.ensure(org, repo, true)
+	if err != nil {
 		var errResp *github.ErrorResponse
-		if errors.As(cErr, &errResp) {
+		if errors.As(err, &errResp) {
+			if errResp.Response != nil && errResp.Response.StatusCode == http.StatusNotFound {
+				return "", nil, nil, errors.Errorf("It seems like you don't have privileges to create webhooks in %s. Ask an admin of that %s to run /github setup webhook for you.", fullName, repoOrOrg)
+			}
 			return "", nil, nil, printGithubErrorResponse(errResp)
 		}
 
-		return "", nil, nil, errors.Wrap(cErr, "failed to create hook")
+		return "", nil, nil, errors.Wrap(err, "failed to create hook")
+	}
+
+	// GitHub only pings a webhook when it is created.
+	if !result.Created {
+		return stepWebhookConfirmation, nil, nil, nil
 	}
 
 	var found bool
 	for !found {
 		select {
 		case event, ok := <-ch:
-			if ok && event != nil && *event.HookID == *hook.ID {
+			if ok && event != nil && event.GetHookID() == result.Hook.GetID() {
 				found = true
 			}
 		case <-ctx.Done():
 			return "", nil, nil, errors.New("timed out waiting for webhook event. Please check if the webhook was correctly created")
 		}
 	}
-
-	fm.pingBroker.UnsubscribePings(ch)
 
 	return stepWebhookConfirmation, nil, nil, nil
 }

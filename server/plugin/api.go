@@ -526,6 +526,8 @@ func (p *Plugin) completeConnectUserToGitHub(c *Context, w http.ResponseWriter, 
 		&model.WebsocketBroadcast{UserId: state.UserID},
 	)
 
+	p.emitAccountEvent(eventAccountConnected, state.UserID, userInfo.GitHubUsername)
+
 	html := `
 			<!DOCTYPE html>
 			<html>
@@ -924,44 +926,41 @@ func getRepoOwnerAndNameFromURL(rawURL string) (string, string, error) {
 }
 
 func (p *Plugin) searchIssues(c *UserContext, w http.ResponseWriter, r *http.Request) {
-	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
+	p.writeJSON(w, p.searchIssuesForUser(c.Ctx, c.GHInfo, r.FormValue("term")))
+}
 
-	searchTerm := r.FormValue("term")
-	orgsList := p.configuration.getOrganizations()
+// searchIssuesForUser searches open issues and pull requests matching term, within the locked
+// organizations when the plugin is locked to any.
+func (p *Plugin) searchIssuesForUser(ctx context.Context, info *GitHubUserInfo, searchTerm string) []*github.Issue {
 	allIssues := []*github.Issue{}
+	githubClient := p.githubConnectUser(ctx, info)
+	if githubClient == nil {
+		return allIssues
+	}
 
+	orgsList := p.getConfiguration().getOrganizations()
 	if len(orgsList) == 0 {
 		orgsList = []string{""}
 	}
 
-	hasFetchedIssues := false
 	for _, org := range orgsList {
 		query := getIssuesSearchQuery(org, searchTerm)
 		var result *github.IssuesSearchResult
-		var err error
-		cErr := p.useGitHubClient(c.GHInfo, func(info *GitHubUserInfo, token *oauth2.Token) error {
-			result, _, err = githubClient.Search.Issues(c.Ctx, query, &github.SearchOptions{})
-			if err != nil {
-				return err
-			}
-			return nil
+		cErr := p.useGitHubClient(info, func(_ *GitHubUserInfo, _ *oauth2.Token) error {
+			var err error
+			result, _, err = githubClient.Search.Issues(ctx, query, &github.SearchOptions{})
+			return err
 		})
 		if cErr != nil {
-			c.Log.WithError(cErr).With(logger.LogContext{"query": query}).Warnf("Failed to search for issues")
+			p.client.Log.Warn("Failed to search for issues", "query", query, "error", cErr.Error())
 		}
 
-		if result != nil && len(result.Issues) > 0 {
+		if result != nil {
 			allIssues = append(allIssues, result.Issues...)
-			hasFetchedIssues = true
 		}
 	}
 
-	if !hasFetchedIssues {
-		p.writeJSON(w, make([]*github.Issue, 0))
-		return
-	}
-
-	p.writeJSON(w, allIssues)
+	return allIssues
 }
 
 func (p *Plugin) getPermaLink(postID string) (string, error) {
@@ -997,16 +996,18 @@ func getFailReason(code int, repo string, username string) string {
 	return cause
 }
 
-func (p *Plugin) createIssueComment(c *UserContext, w http.ResponseWriter, r *http.Request) {
-	type CreateIssueCommentRequest struct {
-		PostID  string `json:"post_id"`
-		Owner   string `json:"owner"`
-		Repo    string `json:"repo"`
-		Number  int    `json:"number"`
-		Comment string `json:"comment"`
-	}
+// createIssueCommentRequest is the input of createIssueCommentAs. With a PostID, the comment links
+// the Mattermost post and a reply is posted in its thread.
+type createIssueCommentRequest struct {
+	PostID  string `json:"post_id"`
+	Owner   string `json:"owner"`
+	Repo    string `json:"repo"`
+	Number  int    `json:"number"`
+	Comment string `json:"comment"`
+}
 
-	req := &CreateIssueCommentRequest{}
+func (p *Plugin) createIssueComment(c *UserContext, w http.ResponseWriter, r *http.Request) {
+	req := &createIssueCommentRequest{}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		c.Log.WithError(err).Warnf("Error decoding CreateIssueCommentRequest JSON body")
 		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Please provide a JSON object.", StatusCode: http.StatusBadRequest})
@@ -1018,66 +1019,78 @@ func (p *Plugin) createIssueComment(c *UserContext, w http.ResponseWriter, r *ht
 		return
 	}
 
-	if req.Owner == "" {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Please provide a valid repo owner.", StatusCode: http.StatusBadRequest})
+	result, apiErr := p.createIssueCommentAs(c.Ctx, c.UserID, c.GHInfo, req)
+	if apiErr != nil {
+		p.writeAPIError(w, apiErr)
 		return
+	}
+
+	p.writeJSON(w, result)
+}
+
+// createIssueCommentAs comments on an issue or pull request with info's GitHub account, on behalf
+// of the Mattermost user userID.
+func (p *Plugin) createIssueCommentAs(ctx context.Context, userID string, info *GitHubUserInfo, req *createIssueCommentRequest) (*github.IssueComment, *APIErrorResponse) {
+	if req.Owner == "" {
+		return nil, &APIErrorResponse{ID: "", Message: "Please provide a valid repo owner.", StatusCode: http.StatusBadRequest}
 	}
 
 	if req.Repo == "" {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Please provide a valid repo.", StatusCode: http.StatusBadRequest})
-		return
+		return nil, &APIErrorResponse{ID: "", Message: "Please provide a valid repo.", StatusCode: http.StatusBadRequest}
 	}
 
-	if req.Number == 0 {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Please provide a valid issue number.", StatusCode: http.StatusBadRequest})
-		return
+	if req.Number <= 0 {
+		return nil, &APIErrorResponse{ID: "", Message: "Please provide a valid issue number.", StatusCode: http.StatusBadRequest}
 	}
 
 	if req.Comment == "" {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Please provide a valid non empty comment.", StatusCode: http.StatusBadRequest})
-		return
+		return nil, &APIErrorResponse{ID: "", Message: "Please provide a valid non empty comment.", StatusCode: http.StatusBadRequest}
 	}
 
-	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
-
-	post, err := p.client.Post.GetPost(req.PostID)
-	if err != nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to load post " + req.PostID, StatusCode: http.StatusInternalServerError})
-		return
-	}
-	if post == nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to load post " + req.PostID + ": not found", StatusCode: http.StatusNotFound})
-		return
+	githubClient := p.githubConnectUser(ctx, info)
+	if githubClient == nil {
+		return nil, &APIErrorResponse{ID: "", Message: "failed to create GitHub client", StatusCode: http.StatusInternalServerError}
 	}
 
-	if !p.client.User.HasPermissionToChannel(c.UserID, post.ChannelId, model.PermissionCreatePost) {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "not authorized to post in this channel", StatusCode: http.StatusForbidden})
-		return
+	currentUsername := info.GitHubUsername
+	body := req.Comment
+	var post *model.Post
+	permalink := ""
+	if req.PostID != "" {
+		var err error
+		post, err = p.client.Post.GetPost(req.PostID)
+		if err != nil {
+			return nil, &APIErrorResponse{ID: "", Message: "failed to load post " + req.PostID, StatusCode: http.StatusInternalServerError}
+		}
+		if post == nil {
+			return nil, &APIErrorResponse{ID: "", Message: "failed to load post " + req.PostID + ": not found", StatusCode: http.StatusNotFound}
+		}
+
+		if !p.client.User.HasPermissionToChannel(userID, post.ChannelId, model.PermissionCreatePost) {
+			return nil, &APIErrorResponse{ID: "", Message: "not authorized to post in this channel", StatusCode: http.StatusForbidden}
+		}
+
+		commentUsername, err := p.getUsername(post.UserId)
+		if err != nil {
+			return nil, &APIErrorResponse{ID: "", Message: "failed to get username", StatusCode: http.StatusInternalServerError}
+		}
+
+		permalink, err = p.getPermaLink(req.PostID)
+		if err != nil {
+			return nil, &APIErrorResponse{ID: "", Message: "failed to generate permalink", StatusCode: http.StatusInternalServerError}
+		}
+		body = fmt.Sprintf("*@%s attached a* [message](%s) *from %s*\n\n", currentUsername, permalink, commentUsername) + body
 	}
 
-	commentUsername, err := p.getUsername(post.UserId)
-	if err != nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to get username", StatusCode: http.StatusInternalServerError})
-		return
-	}
-
-	currentUsername := c.GHInfo.GitHubUsername
-	permalink, err := p.getPermaLink(req.PostID)
-	if err != nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to generate permalink", StatusCode: http.StatusInternalServerError})
-		return
-	}
-	permalinkMessage := fmt.Sprintf("*@%s attached a* [message](%s) *from %s*\n\n", currentUsername, permalink, commentUsername)
-
-	req.Comment = permalinkMessage + req.Comment
 	comment := &github.IssueComment{
-		Body: &req.Comment,
+		Body: &body,
 	}
 
 	var result *github.IssueComment
 	var rawResponse *github.Response
-	if cErr := p.useGitHubClient(c.GHInfo, func(info *GitHubUserInfo, token *oauth2.Token) error {
-		result, rawResponse, err = githubClient.Issues.CreateComment(c.Ctx, req.Owner, req.Repo, req.Number, comment)
+	var err error
+	if cErr := p.useGitHubClient(info, func(info *GitHubUserInfo, token *oauth2.Token) error {
+		result, rawResponse, err = githubClient.Issues.CreateComment(ctx, req.Owner, req.Repo, req.Number, comment)
 		if err != nil {
 			return err
 		}
@@ -1087,13 +1100,12 @@ func (p *Plugin) createIssueComment(c *UserContext, w http.ResponseWriter, r *ht
 		if rawResponse != nil {
 			statusCode = rawResponse.StatusCode
 		}
-		c.Log.WithError(err).With(logger.LogContext{
-			"owner":  req.Owner,
-			"repo":   req.Repo,
-			"number": req.Number,
-		}).Errorf("failed to create an issue comment")
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to create an issue comment: " + getFailReason(statusCode, req.Repo, currentUsername), StatusCode: statusCode})
-		return
+		p.client.Log.Error("failed to create an issue comment", "owner", req.Owner, "repo", req.Repo, "number", req.Number, "error", cErr.Error())
+		return nil, &APIErrorResponse{ID: "", Message: "failed to create an issue comment: " + getFailReason(statusCode, req.Repo, currentUsername), StatusCode: statusCode}
+	}
+
+	if post == nil {
+		return result, nil
 	}
 
 	rootID := req.PostID
@@ -1107,16 +1119,14 @@ func (p *Plugin) createIssueComment(c *UserContext, w http.ResponseWriter, r *ht
 		Message:   permalinkReplyMessage,
 		ChannelId: post.ChannelId,
 		RootId:    rootID,
-		UserId:    c.UserID,
+		UserId:    userID,
 	}
 
-	err = p.client.Post.CreatePost(reply)
-	if err != nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to create notification post " + req.PostID, StatusCode: http.StatusInternalServerError})
-		return
+	if err = p.client.Post.CreatePost(reply); err != nil {
+		return nil, &APIErrorResponse{ID: "", Message: "failed to create notification post " + req.PostID, StatusCode: http.StatusInternalServerError}
 	}
 
-	p.writeJSON(w, result)
+	return result, nil
 }
 
 func (p *Plugin) getLHSData(c *UserContext) (reviewResp []*graphql.GithubPRDetails, assignmentResp []*github.Issue, openPRResp []*graphql.GithubPRDetails, err error) {
@@ -1215,21 +1225,13 @@ func (p *Plugin) getIssueByNumber(c *UserContext, w http.ResponseWriter, r *http
 		return
 	}
 
-	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
-
-	var result *github.Issue
-	if cErr := p.useGitHubClient(c.GHInfo, func(info *GitHubUserInfo, token *oauth2.Token) error {
-		result, _, err = githubClient.Issues.Get(c.Ctx, owner, repo, numberInt)
-		if err != nil {
-			return err
-		}
-		return nil
-	}); cErr != nil {
+	result, cErr := p.fetchIssue(c.Ctx, c.GHInfo, owner, repo, numberInt)
+	if cErr != nil {
 		// If the issue is not found, it's probably behind a private repo.
 		// Return an empty response in this case.
 		var gerr *github.ErrorResponse
 		if errors.As(cErr, &gerr) && gerr.Response.StatusCode == http.StatusNotFound {
-			c.Log.WithError(err).With(logger.LogContext{
+			c.Log.WithError(cErr).With(logger.LogContext{
 				"owner":  owner,
 				"repo":   repo,
 				"number": numberInt,
@@ -1246,10 +1248,28 @@ func (p *Plugin) getIssueByNumber(c *UserContext, w http.ResponseWriter, r *http
 		p.writeAPIError(w, &APIErrorResponse{Message: "Could not get issue", StatusCode: http.StatusInternalServerError})
 		return
 	}
+	p.writeJSON(w, result)
+}
+
+// fetchIssue gets an issue, or a pull request as an issue, with HTML comments stripped from its body.
+func (p *Plugin) fetchIssue(ctx context.Context, info *GitHubUserInfo, owner, repo string, number int) (*github.Issue, error) {
+	githubClient := p.githubConnectUser(ctx, info)
+	if githubClient == nil {
+		return nil, errors.New("failed to create GitHub client")
+	}
+
+	var result *github.Issue
+	if err := p.useGitHubClient(info, func(_ *GitHubUserInfo, _ *oauth2.Token) error {
+		var err error
+		result, _, err = githubClient.Issues.Get(ctx, owner, repo, number)
+		return err
+	}); err != nil {
+		return nil, err
+	}
 	if result.Body != nil {
 		*result.Body = mdCommentRegex.ReplaceAllString(result.GetBody(), "")
 	}
-	p.writeJSON(w, result)
+	return result, nil
 }
 
 func (p *Plugin) getPrByNumber(c *UserContext, w http.ResponseWriter, r *http.Request) {
@@ -1263,15 +1283,8 @@ func (p *Plugin) getPrByNumber(c *UserContext, w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
-	var result *github.PullRequest
-	if cErr := p.useGitHubClient(c.GHInfo, func(userInfo *GitHubUserInfo, token *oauth2.Token) error {
-		result, _, err = githubClient.PullRequests.Get(c.Ctx, owner, repo, numberInt)
-		if err != nil {
-			return err
-		}
-		return nil
-	}); cErr != nil {
+	result, cErr := p.fetchPullRequest(c.Ctx, c.GHInfo, owner, repo, numberInt)
+	if cErr != nil {
 		// If the pull request is not found, it's probably behind a private repo.
 		// Return an empty repose in this case.
 		var gerr *github.ErrorResponse
@@ -1294,10 +1307,28 @@ func (p *Plugin) getPrByNumber(c *UserContext, w http.ResponseWriter, r *http.Re
 		p.writeAPIError(w, &APIErrorResponse{Message: "Could not get pull request", StatusCode: http.StatusInternalServerError})
 		return
 	}
+	p.writeJSON(w, result)
+}
+
+// fetchPullRequest gets a pull request with HTML comments stripped from its body.
+func (p *Plugin) fetchPullRequest(ctx context.Context, info *GitHubUserInfo, owner, repo string, number int) (*github.PullRequest, error) {
+	githubClient := p.githubConnectUser(ctx, info)
+	if githubClient == nil {
+		return nil, errors.New("failed to create GitHub client")
+	}
+
+	var result *github.PullRequest
+	if err := p.useGitHubClient(info, func(_ *GitHubUserInfo, _ *oauth2.Token) error {
+		var err error
+		result, _, err = githubClient.PullRequests.Get(ctx, owner, repo, number)
+		return err
+	}); err != nil {
+		return nil, err
+	}
 	if result.Body != nil {
 		*result.Body = mdCommentRegex.ReplaceAllString(result.GetBody(), "")
 	}
-	p.writeJSON(w, result)
+	return result, nil
 }
 
 func (p *Plugin) getLabels(c *UserContext, w http.ResponseWriter, r *http.Request) {
@@ -1665,10 +1696,10 @@ func (p *Plugin) getRepositories(c *UserContext, w http.ResponseWriter, r *http.
 				if statusCode == http.StatusNotFound {
 					orgRepos, err = p.getRepositoryList(c.Ctx, c.GHInfo, org, githubClient, opt)
 					if err != nil {
-						c.Log.WithError(err).Warnf("Failed to list repositories", "Organization", org)
+						c.Log.WithError(err).Warnf("Failed to list repositories for organization %s", org)
 					}
 				} else {
-					c.Log.WithError(err).Warnf("Failed to list repositories", "Organization", org)
+					c.Log.WithError(err).Warnf("Failed to list repositories for organization %s", org)
 				}
 			}
 
@@ -1721,20 +1752,23 @@ func (p *Plugin) getRepositories(c *UserContext, w http.ResponseWriter, r *http.
 	p.writeJSON(w, resp)
 }
 
-func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Request) {
-	type IssueRequest struct {
-		Title     string   `json:"title"`
-		Body      string   `json:"body"`
-		Repo      string   `json:"repo"`
-		PostID    string   `json:"post_id"`
-		ChannelID string   `json:"channel_id"`
-		Labels    []string `json:"labels"`
-		Assignees []string `json:"assignees"`
-		Milestone int      `json:"milestone"`
-	}
+// createIssueRequest is the input of createIssueAs. With a PostID, the issue links the
+// Mattermost post and a reply is posted in its thread; with only a ChannelID, the user gets an
+// ephemeral confirmation there.
+type createIssueRequest struct {
+	Title     string   `json:"title"`
+	Body      string   `json:"body"`
+	Repo      string   `json:"repo"`
+	PostID    string   `json:"post_id"`
+	ChannelID string   `json:"channel_id"`
+	Labels    []string `json:"labels"`
+	Assignees []string `json:"assignees"`
+	Milestone int      `json:"milestone"`
+}
 
-	// get data for the issue from the request body and fill IssueRequest object
-	issue := &IssueRequest{}
+func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Request) {
+	// get data for the issue from the request body and fill createIssueRequest object
+	issue := &createIssueRequest{}
 
 	if err := json.NewDecoder(r.Body).Decode(&issue); err != nil {
 		c.Log.WithError(err).Warnf("Error decoding JSON body")
@@ -1757,9 +1791,23 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if issue.PostID == "" && !p.client.User.HasPermissionToChannel(c.UserID, issue.ChannelID, model.PermissionCreatePost) {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "not authorized to post in this channel", StatusCode: http.StatusForbidden})
+	result, apiErr := p.createIssueAs(c.Ctx, c.UserID, c.GHInfo, issue)
+	if apiErr != nil {
+		p.writeAPIError(w, apiErr)
 		return
+	}
+
+	p.writeJSON(w, result)
+}
+
+// createIssueAs creates an issue with info's GitHub account, on behalf of the Mattermost user userID.
+func (p *Plugin) createIssueAs(ctx context.Context, userID string, info *GitHubUserInfo, issue *createIssueRequest) (*github.Issue, *APIErrorResponse) {
+	if issue.Title == "" {
+		return nil, &APIErrorResponse{ID: "", Message: "Please provide a valid issue title.", StatusCode: http.StatusBadRequest}
+	}
+
+	if issue.PostID == "" && issue.ChannelID != "" && !p.client.User.HasPermissionToChannel(userID, issue.ChannelID, model.PermissionCreatePost) {
+		return nil, &APIErrorResponse{ID: "", Message: "not authorized to post in this channel", StatusCode: http.StatusForbidden}
 	}
 
 	mmMessage := ""
@@ -1769,29 +1817,24 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 		var err error
 		post, err = p.client.Post.GetPost(issue.PostID)
 		if err != nil {
-			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to load post " + issue.PostID, StatusCode: http.StatusInternalServerError})
-			return
+			return nil, &APIErrorResponse{ID: "", Message: "failed to load post " + issue.PostID, StatusCode: http.StatusInternalServerError}
 		}
 		if post == nil {
-			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to load post " + issue.PostID + ": not found", StatusCode: http.StatusNotFound})
-			return
+			return nil, &APIErrorResponse{ID: "", Message: "failed to load post " + issue.PostID + ": not found", StatusCode: http.StatusNotFound}
 		}
 
-		if !p.client.User.HasPermissionToChannel(c.UserID, post.ChannelId, model.PermissionCreatePost) {
-			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "not authorized to post in this channel", StatusCode: http.StatusForbidden})
-			return
+		if !p.client.User.HasPermissionToChannel(userID, post.ChannelId, model.PermissionCreatePost) {
+			return nil, &APIErrorResponse{ID: "", Message: "not authorized to post in this channel", StatusCode: http.StatusForbidden}
 		}
 
 		username, err := p.getUsername(post.UserId)
 		if err != nil {
-			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to get username", StatusCode: http.StatusInternalServerError})
-			return
+			return nil, &APIErrorResponse{ID: "", Message: "failed to get username", StatusCode: http.StatusInternalServerError}
 		}
 
 		permalink, err = p.getPermaLink(issue.PostID)
 		if err != nil {
-			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to generate permalink", StatusCode: http.StatusInternalServerError})
-			return
+			return nil, &APIErrorResponse{ID: "", Message: "failed to generate permalink", StatusCode: http.StatusInternalServerError}
 		}
 
 		mmMessage = fmt.Sprintf("_Issue created from a [Mattermost message](%v) *by %s*._", permalink, username)
@@ -1815,44 +1858,47 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 	}
 	*ghIssue.Body = ghIssue.GetBody() + mmMessage
 
-	currentUser, err := p.client.User.Get(c.UserID)
+	currentUser, err := p.client.User.Get(userID)
 	if err != nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to load current user", StatusCode: http.StatusInternalServerError})
-		return
+		return nil, &APIErrorResponse{ID: "", Message: "failed to load current user", StatusCode: http.StatusInternalServerError}
 	}
 
 	owner, repoName, err := parseRepo(issue.Repo)
 	if err != nil {
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "invalid repository: " + issue.Repo, StatusCode: http.StatusBadRequest})
-		return
+		return nil, &APIErrorResponse{ID: "", Message: "invalid repository: " + issue.Repo, StatusCode: http.StatusBadRequest}
 	}
 
-	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
+	githubClient := p.githubConnectUser(ctx, info)
+	if githubClient == nil {
+		return nil, &APIErrorResponse{ID: "", Message: "failed to create GitHub client", StatusCode: http.StatusInternalServerError}
+	}
 	var resp *github.Response
 	var result *github.Issue
-	if cErr := p.useGitHubClient(c.GHInfo, func(info *GitHubUserInfo, token *oauth2.Token) error {
-		result, resp, err = githubClient.Issues.Create(c.Ctx, owner, repoName, ghIssue)
+	if cErr := p.useGitHubClient(info, func(info *GitHubUserInfo, token *oauth2.Token) error {
+		result, resp, err = githubClient.Issues.Create(ctx, owner, repoName, ghIssue)
 		if err != nil {
 			return err
 		}
 		return nil
 	}); cErr != nil {
-		if resp != nil && resp.StatusCode == http.StatusGone {
-			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Issues are disabled on this repository.", StatusCode: http.StatusMethodNotAllowed})
-			return
+		statusCode := http.StatusInternalServerError
+		if resp != nil {
+			statusCode = resp.StatusCode
+		}
+		if statusCode == http.StatusGone {
+			return nil, &APIErrorResponse{ID: "", Message: "Issues are disabled on this repository.", StatusCode: http.StatusMethodNotAllowed}
 		}
 
-		c.Log.WithError(cErr).Warnf("Failed to create issue")
-		p.writeAPIError(w,
-			&APIErrorResponse{
-				ID: "",
-				Message: "failed to create issue: " + getFailReason(resp.StatusCode,
-					issue.Repo,
-					currentUser.Username,
-				),
-				StatusCode: resp.StatusCode,
-			})
-		return
+		p.client.Log.Warn("Failed to create issue", "error", cErr.Error())
+		return nil, &APIErrorResponse{
+			ID:         "",
+			Message:    "failed to create issue: " + getFailReason(statusCode, issue.Repo, currentUser.Username),
+			StatusCode: statusCode,
+		}
+	}
+
+	if post == nil && issue.ChannelID == "" {
+		return result, nil
 	}
 
 	rootID := issue.PostID
@@ -1870,21 +1916,20 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 		Message:   message,
 		ChannelId: channelID,
 		RootId:    rootID,
-		UserId:    c.UserID,
+		UserId:    userID,
 	}
 
 	if post != nil {
 		err = p.client.Post.CreatePost(reply)
 	} else {
-		p.client.Post.SendEphemeralPost(c.UserID, reply)
+		p.client.Post.SendEphemeralPost(userID, reply)
 	}
 	if err != nil {
-		c.Log.WithError(err).Errorf("failed to create notification post")
-		p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "failed to create notification post, postID: " + issue.PostID + ", channelID: " + channelID, StatusCode: http.StatusInternalServerError})
-		return
+		p.client.Log.Error("failed to create notification post", "error", err.Error())
+		return nil, &APIErrorResponse{ID: "", Message: "failed to create notification post, postID: " + issue.PostID + ", channelID: " + channelID, StatusCode: http.StatusInternalServerError}
 	}
 
-	p.writeJSON(w, result)
+	return result, nil
 }
 
 func (p *Plugin) getConfig(w http.ResponseWriter, r *http.Request) {

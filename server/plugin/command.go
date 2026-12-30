@@ -462,31 +462,20 @@ func (p *Plugin) isOrganization(ctx context.Context, githubClient *github.Client
 }
 
 func (p *Plugin) anyHookMatchesSiteURL(userInfo *GitHubUserInfo, owner, repo, siteURL string, list func(opt *github.ListOptions) ([]*github.Hook, *github.Response, error)) (bool, error) {
-	opt := &github.ListOptions{PerPage: PerPageValue}
-	for {
-		var hooks []*github.Hook
-		var resp *github.Response
-		var listErr error
-		cErr := p.useGitHubClient(userInfo, func(_ *GitHubUserInfo, _ *oauth2.Token) error {
-			hooks, resp, listErr = list(opt)
-			return listErr
-		})
-		if cErr != nil {
-			p.client.Log.Warn("Not able to get the list of webhooks", "Owner", owner, "Repo", repo, "error", cErr.Error())
-			return false, cErr
-		}
-
-		for _, hook := range hooks {
-			if url, ok := hook.Config["url"].(string); ok && strings.Contains(url, siteURL) {
-				return true, nil
-			}
-		}
-
-		if resp == nil || resp.NextPage == 0 {
-			return false, nil
-		}
-		opt.Page = resp.NextPage
+	hooks, err := collectHooks(func(run func() error) error {
+		return p.useGitHubClient(userInfo, func(_ *GitHubUserInfo, _ *oauth2.Token) error { return run() })
+	}, list)
+	if err != nil {
+		p.client.Log.Warn("Not able to get the list of webhooks", "Owner", owner, "Repo", repo, "error", err.Error())
+		return false, err
 	}
+
+	for _, hook := range hooks {
+		if url, ok := hook.Config["url"].(string); ok && strings.Contains(url, siteURL) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func isWebhookListAccessError(err error) bool {
