@@ -160,6 +160,9 @@ export function getSidebarContent() {
                 data,
             });
 
+            if (data && (data as {unreads_error?: string}).unreads_error) {
+                return {data, error: new Error((data as {unreads_error: string}).unreads_error)};
+            }
             return {data};
         } catch (e) {
             return {error: e as ClientError};

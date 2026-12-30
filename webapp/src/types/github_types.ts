@@ -132,6 +132,7 @@ export type SidebarContentData = {
     reviews: GithubIssueData[];
     assignments: GithubIssueData[];
     unreads: UnreadsData[];
+    unreads_error?: string;
 }
 
 export type MentionsData = {

@@ -84,10 +84,11 @@ type FilteredNotification struct {
 }
 
 type SidebarContent struct {
-	PRs         []*graphql.GithubPRDetails `json:"prs"`
-	Reviews     []*graphql.GithubPRDetails `json:"reviews"`
-	Assignments []*github.Issue            `json:"assignments"`
-	Unreads     []*FilteredNotification    `json:"unreads"`
+	PRs          []*graphql.GithubPRDetails `json:"prs"`
+	Reviews      []*graphql.GithubPRDetails `json:"reviews"`
+	Assignments  []*github.Issue            `json:"assignments"`
+	Unreads      []*FilteredNotification    `json:"unreads"`
+	UnreadsError string                     `json:"unreads_error,omitempty"`
 }
 
 type Context struct {
@@ -1140,15 +1141,17 @@ func (p *Plugin) getSidebarData(c *UserContext) (*SidebarContent, error) {
 	p.enrichReviewsWithSLAStart(reviewResp, c.GHInfo.GitHubUsername)
 
 	unreads, unreadsErr := p.getUnreadsData(c)
-	if err == nil && unreadsErr != nil && !isGitHubAuthFailure(unreadsErr) {
-		err = unreadsErr
+	unreadsError := ""
+	if unreadsErr != nil && !isGitHubAuthFailure(unreadsErr) {
+		unreadsError = unreadsErr.Error()
 	}
 
 	return &SidebarContent{
-		PRs:         openPRResp,
-		Assignments: assignmentResp,
-		Reviews:     reviewResp,
-		Unreads:     unreads,
+		PRs:          openPRResp,
+		Assignments:  assignmentResp,
+		Reviews:      reviewResp,
+		Unreads:      unreads,
+		UnreadsError: unreadsError,
 	}, err
 }
 

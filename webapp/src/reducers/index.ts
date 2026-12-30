@@ -107,6 +107,12 @@ function sidebarContent(state = {
 } as SidebarContentData, action: {type: string, data: SidebarContentData}) {
     switch (action.type) {
     case ActionTypes.RECEIVED_SIDEBAR_CONTENT:
+        if (action.data && action.data.unreads_error && action.data.unreads == null) {
+            return {
+                ...action.data,
+                unreads: state.unreads,
+            };
+        }
         return action.data;
     default:
         return state;
