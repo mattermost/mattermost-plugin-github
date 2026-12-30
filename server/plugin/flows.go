@@ -364,22 +364,16 @@ func (fm *FlowManager) stepEnterprise() flow.Step {
 			Color: flow.ColorPrimary,
 			Dialog: &model.Dialog{
 				Title:            "Enterprise account",
-				IntroductionText: "Enter an **Enterprise Base URL** and **Enterprise Upload URL** by setting these values to match your GitHub Enterprise URL (Example: https://github.example.com). It's not necessary to have separate Base and Upload URLs.",
+				IntroductionText: "Enter your **Custom GitHub Enterprise URL** (example: https://github.example.com). Leave this blank if your GitHub Enterprise instance is hosted on github.com (uses api.github.com).",
 				SubmitLabel:      "Save & continue",
 				Elements: []model.DialogElement{
 					{
-						DisplayName: "Enterprise Base URL",
+						DisplayName: "Custom GitHub Enterprise URL",
 						Name:        "base_url",
 						Type:        "text",
 						SubType:     "url",
-						Placeholder: "Enter Enterprise Base URL",
-					},
-					{
-						DisplayName: "Enterprise Upload URL",
-						Name:        "upload_url",
-						Type:        "text",
-						SubType:     "url",
-						Placeholder: "Enter Enterprise Upload URL",
+						Optional:    true,
+						Placeholder: "Enter Custom GitHub Enterprise URL",
 					},
 				},
 			},
@@ -406,26 +400,10 @@ func (fm *FlowManager) submitEnterpriseConfig(f *flow.Flow, submitted map[string
 	}
 
 	baseURL = strings.TrimSpace(baseURL)
-
-	err := isValidURL(baseURL)
-	if err != nil {
-		errorList["base_url"] = err.Error()
-	}
-
-	uploadURLRaw, ok := submitted["upload_url"]
-	if !ok {
-		return "", nil, nil, errors.New("upload_url missing")
-	}
-	uploadURL, ok := uploadURLRaw.(string)
-	if !ok {
-		return "", nil, nil, errors.New("upload_url is not a string")
-	}
-
-	uploadURL = strings.TrimSpace(uploadURL)
-
-	err = isValidURL(uploadURL)
-	if err != nil {
-		errorList["upload_url"] = err.Error()
+	if baseURL != "" {
+		if err := isValidURL(baseURL); err != nil {
+			errorList["base_url"] = err.Error()
+		}
 	}
 
 	if len(errorList) != 0 {
@@ -434,7 +412,6 @@ func (fm *FlowManager) submitEnterpriseConfig(f *flow.Flow, submitted map[string
 
 	config := fm.getConfiguration()
 	config.EnterpriseBaseURL = baseURL
-	config.EnterpriseUploadURL = uploadURL
 	config.sanitize()
 
 	configMap, err := config.ToMap()

@@ -77,7 +77,7 @@ type GithubPluginSettings = {
     enablewebhookeventlogging: boolean;
     encryptionkey: string;
     enterprisebaseurl: string;
-    enterpriseuploadurl: string;
+
     githuboauthclientid: string;
     githuboauthclientsecret: string;
     githuborg: string | null;
@@ -96,7 +96,7 @@ const githubConfig: GithubPluginSettings = {
     enablewebhookeventlogging: false,
     encryptionkey: 'S9YasItflsENXnrnKUhMJkdosXTsr6Tc',
     enterprisebaseurl: '',
-    enterpriseuploadurl: '',
+
     githuborg: null,
     usepreregisteredapplication: false,
     webhooksecret: 'w7HfrdZ+mtJKnWnsmHMh8eKzWpQH7xET',

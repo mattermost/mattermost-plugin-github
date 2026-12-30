@@ -64,15 +64,9 @@
             },
             {
                 "key": "EnterpriseBaseURL",
-                "display_name": "Enterprise Base URL:",
+                "display_name": "Custom GitHub Enterprise URL:",
                 "type": "text",
-                "help_text": "(Optional) The base URL for using the plugin with a GitHub Enterprise installation. Example: https://github.example.com"
-            },
-            {
-                "key": "EnterpriseUploadURL",
-                "display_name": "Enterprise Upload URL:",
-                "type": "text",
-                "help_text": "(Optional) The upload URL for using the plugin with a GitHub Enterprise installation. This is often the same as your Base URL."
+                "help_text": "(Optional) Custom base URL for a GitHub Enterprise installation (example: https://github.example.com). Leave blank if your GitHub Enterprise instance is hosted on github.com (uses api.github.com)."
             },
             {
                 "key": "EnableLeftSidebar",

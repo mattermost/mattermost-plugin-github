@@ -17,7 +17,7 @@ export const defaultPluginSettings = {
     encryptionkey: encryptionKey,
     githuborg: '',
     enterprisebaseurl: '',
-    enterpriseuploadurl: '',
+
     enableleftsidebar: true,
     enableprivaterepo: false,
     connecttoprivatebydefault: false,

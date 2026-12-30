@@ -7,6 +7,10 @@
 
 A GitHub plugin for Mattermost. Supports GitHub SaaS and Enterprise versions.
 
+## Configuration
+
+When configuring the plugin, leave **Custom GitHub Enterprise URL** blank if your GitHub Enterprise instance is hosted on `github.com` (the plugin will use `api.github.com`). Set it only for a self-hosted GitHub Enterprise URL (example: `https://github.example.com`).
+
 See the [Mattermost Product Documentation](https://docs.mattermost.com/integrate/github-interoperability.html) for details on installing, configuring, enabling, and using this Mattermost integration.
 
 ## Development
