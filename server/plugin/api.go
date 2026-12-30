@@ -713,7 +713,7 @@ func (p *Plugin) getMentions(c *UserContext, w http.ResponseWriter, r *http.Requ
 	p.writeJSON(w, result.Issues)
 }
 
-func (p *Plugin) getUnreadsData(c *UserContext) []*FilteredNotification {
+func (p *Plugin) getUnreadsData(c *UserContext) ([]*FilteredNotification, error) {
 	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
 	var notifications []*github.Notification
 	var err error
@@ -726,7 +726,7 @@ func (p *Plugin) getUnreadsData(c *UserContext) []*FilteredNotification {
 	})
 	if cErr != nil {
 		c.Log.WithError(cErr).Warnf("Failed to list notifications")
-		return nil
+		return nil, cErr
 	}
 
 	filteredNotifications := []*FilteredNotification{}
@@ -753,7 +753,7 @@ func (p *Plugin) getUnreadsData(c *UserContext) []*FilteredNotification {
 		})
 	}
 
-	return filteredNotifications
+	return filteredNotifications, nil
 }
 
 func (p *Plugin) getPrsDetails(c *UserContext, w http.ResponseWriter, r *http.Request) {
@@ -1139,11 +1139,16 @@ func (p *Plugin) getSidebarData(c *UserContext) (*SidebarContent, error) {
 
 	p.enrichReviewsWithSLAStart(reviewResp, c.GHInfo.GitHubUsername)
 
+	unreads, unreadsErr := p.getUnreadsData(c)
+	if err == nil && unreadsErr != nil && !isGitHubAuthFailure(unreadsErr) {
+		err = unreadsErr
+	}
+
 	return &SidebarContent{
 		PRs:         openPRResp,
 		Assignments: assignmentResp,
 		Reviews:     reviewResp,
-		Unreads:     p.getUnreadsData(c),
+		Unreads:     unreads,
 	}, err
 }
 
