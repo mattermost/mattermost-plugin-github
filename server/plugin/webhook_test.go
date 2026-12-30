@@ -2423,7 +2423,7 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 
 			mockAPI := &plugintest.API{}
 			for _, n := range []string{"LogDebug", "LogWarn", "LogError", "LogInfo"} {
-				for i := 0; i < 12; i++ {
+				for i := range 12 {
 					args := make([]interface{}, i+1)
 					args[0] = mock.Anything
 					for j := 1; j < len(args); j++ {
@@ -2492,7 +2492,6 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 func getMockMergedPREvent(prLabels []string) *github.PullRequestEvent {
 	labels := make([]*github.Label, 0, len(prLabels))
 	for _, l := range prLabels {
-		l := l
 		labels = append(labels, &github.Label{Name: &l})
 	}
 	return &github.PullRequestEvent{
