@@ -541,6 +541,7 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 				issues, fetchErr := p.getPRLinkedIssuesForSubscription(sub, owner, name, pr.GetNumber())
 				if fetchErr != nil {
 					p.client.Log.Debug("Failed to fetch linked issues for merged PR", "error", fetchErr.Error(), "repo", repo.GetFullName(), "pr", pr.GetNumber(), "creator_id", sub.CreatorID)
+					linkedIssuesByCreator[sub.CreatorID] = nil
 				} else {
 					linkedIssuesByCreator[sub.CreatorID] = issues
 				}
@@ -594,6 +595,8 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 		}
 
 		posted := false
+		selectedMatchedIssue := selected.matchedLinkedIssue
+		selectedMatchedLabel := selected.matchedLinkedIssueLabel
 		for _, candidate := range candidates {
 			sub := candidate.sub
 
@@ -660,9 +663,15 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 
 			if action == actionClosed {
 				post.Message = closedPRMessage
-				if pr.GetMerged() && candidate.matchedLinkedIssue != nil {
+				matchedIssue := candidate.matchedLinkedIssue
+				matchedLabel := candidate.matchedLinkedIssueLabel
+				if pr.GetMerged() && matchedIssue == nil && selectedMatchedIssue != nil {
+					matchedIssue = selectedMatchedIssue
+					matchedLabel = selectedMatchedLabel
+				}
+				if pr.GetMerged() && matchedIssue != nil {
 					post.Message = fmt.Sprintf("%s\nLinked issue: [#%d %s](%s) (`%s`)", closedPRMessage,
-						candidate.matchedLinkedIssue.Number, escapeMarkdownLinkText(candidate.matchedLinkedIssue.Title), candidate.matchedLinkedIssue.URL, candidate.matchedLinkedIssueLabel)
+						matchedIssue.Number, escapeMarkdownLinkText(matchedIssue.Title), matchedIssue.URL, matchedLabel)
 				}
 			}
 

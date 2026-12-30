@@ -2480,7 +2480,7 @@ func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
 			if tc.failFirstPost {
 				require.Len(t, posts, 2)
 				assert.Contains(t, posts[0].Message, "Linked issue: [#12 Fix bug]")
-				assert.NotContains(t, posts[1].Message, "Linked issue:")
+				assert.Contains(t, posts[1].Message, "Linked issue: [#12 Fix bug]")
 			}
 			if tc.name == "linked-issue lookup failure does not block other subscriptions" && len(posts) > 0 {
 				assert.NotContains(t, posts[0].Message, "Linked issue:")
