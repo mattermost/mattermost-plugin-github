@@ -177,7 +177,10 @@ export function markNotificationRead(id: string) {
                 return {error: data};
             }
 
-            await dispatch(getSidebarContent());
+            const refresh = await dispatch(getSidebarContent());
+            if (refresh && (refresh as {error?: unknown}).error) {
+                return {data, refreshError: (refresh as {error: unknown}).error};
+            }
             return {data};
         } catch (e) {
             return {error: e as ClientError};

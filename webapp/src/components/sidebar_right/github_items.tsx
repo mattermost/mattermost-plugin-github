@@ -43,6 +43,7 @@ function GithubItems(props: GithubItemsProps) {
     const style = getStyle(props.theme);
     const showReviewSLA = Boolean(props.showReviewSLA && props.reviewTargetDays && props.reviewTargetDays > 0);
     const [dismissingId, setDismissingId] = React.useState<string | null>(null);
+    const [dismissError, setDismissError] = React.useState<string | null>(null);
 
     const handleDismiss = async (id?: string | number) => {
         if (!props.onDismiss || id === undefined || id === null || dismissingId !== null) {
@@ -50,8 +51,16 @@ function GithubItems(props: GithubItemsProps) {
         }
         const idStr = String(id);
         setDismissingId(idStr);
+        setDismissError(null);
         try {
-            await props.onDismiss(idStr);
+            const result = await props.onDismiss(idStr);
+            if (result && (result as {error?: unknown}).error) {
+                setDismissError('Could not mark notification as read. Try again.');
+            } else if (result && (result as {refreshError?: unknown}).refreshError) {
+                setDismissError('Notification marked as read, but refresh failed. Click Refresh.');
+            }
+        } catch {
+            setDismissError('Could not mark notification as read. Try again.');
         } finally {
             setDismissingId(null);
         }
@@ -311,7 +320,7 @@ function GithubItems(props: GithubItemsProps) {
                                 aria-label='Mark notification as read'
                                 className='btn btn-link'
                                 style={style.dismissButton}
-                                disabled={isDismissing}
+                                disabled={dismissingId !== null}
                                 onClick={() => handleDismiss(item.id)}
                             >
                                 <i className={'fa ' + (isDismissing ? 'fa-spinner fa-spin' : 'fa-check')}/>
@@ -319,6 +328,9 @@ function GithubItems(props: GithubItemsProps) {
                         </OverlayTrigger>
                     )}
                 </div>
+                {dismissError && props.canDismiss && dismissingId === null && (
+                    <div role='alert' style={style.dismissError}>{dismissError}</div>
+                )}
                 <div>
                     {number} <span className='light'>{'(' + repoName + ')'}</span>
                 </div>
@@ -381,6 +393,11 @@ const getStyle = makeStyleFromTheme((theme) => {
             lineHeight: 1,
             fontSize: '14px',
             textDecoration: 'none',
+        },
+        dismissError: {
+            marginTop: '6px',
+            color: theme.dndIndicator,
+            fontSize: '12px',
         },
         itemTitle: {
             color: theme.centerChannelColor,
