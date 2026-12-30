@@ -7,6 +7,7 @@ import * as CSS from 'csstype';
 
 import {Badge, Tooltip, OverlayTrigger} from 'react-bootstrap';
 import {makeStyleFromTheme, changeOpacity} from 'mattermost-redux/utils/theme_utils';
+
 // @ts-ignore - @primer/octicons-react types are not installed in webapp
 import {GitPullRequestIcon, IssueOpenedIcon, CalendarIcon, FileDiffIcon, PersonIcon} from '@primer/octicons-react';
 
@@ -46,7 +47,7 @@ function GithubItems(props: GithubItemsProps) {
     const [dismissError, setDismissError] = React.useState<string | null>(null);
 
     const handleDismiss = async (id?: string | number) => {
-        if (!props.onDismiss || id === undefined || id === null || dismissingId !== null) {
+        if (!props.onDismiss || id == null || dismissingId !== null) {
             return;
         }
         const idStr = String(id);
@@ -294,7 +295,7 @@ function GithubItems(props: GithubItemsProps) {
             );
         }
 
-        const canDismiss = Boolean(props.canDismiss && props.onDismiss && item.id !== undefined && item.id !== null);
+        const canDismiss = Boolean(props.canDismiss && props.onDismiss && item.id != null);
         const isDismissing = canDismiss && dismissingId === String(item.id);
         return (
             <div
@@ -329,7 +330,10 @@ function GithubItems(props: GithubItemsProps) {
                     )}
                 </div>
                 {dismissError && props.canDismiss && dismissingId === null && (
-                    <div role='alert' style={style.dismissError}>{dismissError}</div>
+                    <div
+                        role='alert'
+                        style={style.dismissError}
+                    >{dismissError}</div>
                 )}
                 <div>
                     {number} <span className='light'>{'(' + repoName + ')'}</span>
