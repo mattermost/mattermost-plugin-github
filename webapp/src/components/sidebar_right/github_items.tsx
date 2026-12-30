@@ -7,7 +7,10 @@ import * as CSS from 'csstype';
 
 import {Badge, Tooltip, OverlayTrigger} from 'react-bootstrap';
 import {makeStyleFromTheme, changeOpacity} from 'mattermost-redux/utils/theme_utils';
-import {GitPullRequestIcon, IssueOpenedIcon, IconProps, CalendarIcon, PersonIcon, FileDiffIcon} from '@primer/octicons-react';
+// @ts-ignore - @primer/octicons-react types are not installed in webapp
+import {GitPullRequestIcon, IssueOpenedIcon, CalendarIcon, FileDiffIcon, PersonIcon} from '@primer/octicons-react';
+
+type IconProps = {size?: 'small' | 'medium' | number; verticalAlign?: string};
 
 import {GithubItemsProps, GithubLabel, GithubItem, Review} from '../../types/github_types';
 
