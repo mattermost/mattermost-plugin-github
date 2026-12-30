@@ -58,14 +58,11 @@ class PluginClass {
         this.componentIds.push(registry.registerPostDropdownMenuAction({
             text: CreateIssuePostMenuAction,
             action: (postId) => {
-                store.dispatch(openCreateIssueModal(postId));
+                const post = getPost(store.getState(), postId);
+                store.dispatch(openCreateIssueModal(post));
             },
-            filter: (postId) => {
-                const state = store.getState();
-                const post = getPost(state, postId);
-                const systemMessage = post ? isSystemMessage(post) : true;
-
-                return state[`plugins-${manifest.id}`].connected && !systemMessage;
+            filter: () => {
+                return store.getState()[`plugins-${manifest.id}`].connected;
             },
         }));
         this.componentIds.push(registry.registerRootComponent(AttachCommentToIssueModal));

@@ -130,4 +130,30 @@ describe('PluginClass', () => {
         expect(second.unregisterComponent).not.toHaveBeenCalled();
         expect(second.registerBottomTeamSidebarComponent).toHaveBeenCalledTimes(1);
     });
+
+    it('passes the post to the create issue modal action', async () => {
+        const post = {
+            id: 'post-id',
+            message: 'post message',
+        };
+        const postStore = {
+            getState: () => ({
+                entities: {
+                    general: {config: {}},
+                    posts: {posts: {[post.id]: post}},
+                },
+                'plugins-github': {connected: true},
+            }),
+            dispatch: jest.fn(),
+        };
+        const registry = createRegistry();
+        await plugin.initialize(registry, postStore);
+
+        const createMenuAction = registry.registerPostDropdownMenuAction.mock.calls[0][0];
+        createMenuAction.action(post.id);
+
+        expect(postStore.dispatch).toHaveBeenCalledWith(expect.objectContaining({
+            data: expect.objectContaining({post}),
+        }));
+    });
 });

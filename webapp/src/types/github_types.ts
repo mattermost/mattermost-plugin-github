@@ -3,6 +3,7 @@
 
 import * as CSS from 'csstype';
 
+import type {Post} from '@mattermost/types/posts';
 import {Theme} from 'mattermost-redux/selectors/entities/preferences';
 
 export type GithubLabel = {
@@ -159,9 +160,9 @@ export type ShowRhsPluginActionData = {
 }
 
 export type CreateIssueModalData = {
-    title: string;
-    channelId: string;
-    postId: string;
+    title?: string;
+    channelId?: string;
+    post?: Post;
 }
 
 export type AttachCommentToIssueModalForPostIdData = {
