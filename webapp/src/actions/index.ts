@@ -145,14 +145,21 @@ export function getRepos(channelId: string) {
     };
 }
 
+let sidebarRequestSeq = 0;
+
 export function getSidebarContent() {
     return async (dispatch: DispatchFunc) => {
+        const requestId = ++sidebarRequestSeq;
         try {
             const data = await Client.getSidebarContent();
 
             if (isAPIError(data)) {
                 await checkAndHandleNotConnected(data)(dispatch);
                 return {error: data};
+            }
+
+            if (requestId !== sidebarRequestSeq) {
+                return {data};
             }
 
             dispatch({
