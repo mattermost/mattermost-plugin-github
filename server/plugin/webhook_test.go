@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -2294,6 +2295,252 @@ func mockGitHubServer(user string) *httptest.Server {
 	return ts
 }
 
+func TestPostPullRequestEvent_MergedLinkedIssueLabelMatch(t *testing.T) {
+	tests := []struct {
+		name          string
+		linkedIssues  string
+		subscriptions map[string][]*Subscription
+		event         *github.PullRequestEvent
+		expectPosts   int
+		expectLinked  bool
+		expectChannel string
+		failFirstPost bool
+		assertQuery   bool
+	}{
+		{
+			name:         "same-repo linked issue label match posts once with linked issue line",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":"mockorg/mockrepo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:        getMockMergedPREvent(nil),
+			expectPosts:  1,
+			expectLinked: true,
+			assertQuery:  true,
+		},
+		{
+			name:         "linked issue in different repo with matching label does not post",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/other/repo/issues/12","repository":{"nameWithOwner":"other/repo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:       getMockMergedPREvent(nil),
+			expectPosts: 0,
+		},
+		{
+			name:         "linked issue with empty repository is skipped",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":""},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:       getMockMergedPREvent(nil),
+			expectPosts: 0,
+		},
+		{
+			name:         "two matching subscriptions in same channel post once",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":"mockorg/mockrepo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:        getMockMergedPREvent(nil),
+			expectPosts:  1,
+			expectLinked: true,
+		},
+		{
+			name:         "linked-issue lookup failure does not block other subscriptions",
+			linkedIssues: `{"errors":[{"message":"boom"}]}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					// label-filtered subscription: lookup fails, so it should not match/post
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+					// no label filter => should still post
+					{ChannelID: "channel2", CreatorID: "user1", Features: "pulls_merged"},
+				},
+			},
+			event:         getMockMergedPREvent(nil),
+			expectPosts:   1,
+			expectChannel: "channel2",
+		},
+		{
+			name:         "create post failure falls back to another matching subscription",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":"mockorg/mockrepo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged"},
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:         getMockMergedPREvent(nil),
+			expectPosts:   1,
+			expectChannel: "channel1",
+			failFirstPost: true,
+		},
+		{
+			name:         "merged PR label match posts once without linked issue lookup",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls_merged,label:\"bug\""},
+				},
+			},
+			event:        getMockMergedPREvent([]string{"bug"}),
+			expectPosts:  1,
+			expectLinked: false,
+			assertQuery:  false,
+		},
+		{
+			name:         "pulls subscription matches linked issue label on merged PR",
+			linkedIssues: `{"data":{"repository":{"pullRequest":{"closingIssuesReferences":{"nodes":[{"number":12,"title":"Fix bug","url":"https://github.com/mockOrg/mockRepo/issues/12","repository":{"nameWithOwner":"mockorg/mockrepo"},"labels":{"nodes":[{"name":"bug"}]}}]}}}}}`,
+			subscriptions: map[string][]*Subscription{
+				"mockorg/mockrepo": {
+					{ChannelID: "channel1", CreatorID: "user1", Features: "pulls,label:\"bug\""},
+				},
+			},
+			event:        getMockMergedPREvent(nil),
+			expectPosts:  1,
+			expectLinked: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var queryVars struct {
+				Owner  string `json:"owner"`
+				Name   string `json:"name"`
+				Number int    `json:"number"`
+			}
+			querySeen := false
+			gql := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Variables struct {
+						Owner  string `json:"owner"`
+						Name   string `json:"name"`
+						Number int    `json:"number"`
+					} `json:"variables"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				queryVars = body.Variables
+				querySeen = true
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(tc.linkedIssues))
+			}))
+			defer gql.Close()
+
+			orig := testOAuthServerURL
+			testOAuthServerURL = gql.URL
+			t.Cleanup(func() { testOAuthServerURL = orig })
+
+			p := newPlugin("user1", "")
+			p.setConfiguration(&Configuration{
+				EncryptionKey: p.getConfiguration().EncryptionKey,
+				GitHubOrg:     "mockOrg",
+			})
+			token, _ := generateSecret()
+			encryptedToken, _ := encrypt([]byte(p.getConfiguration().EncryptionKey), token)
+			_, _ = p.store.Set("user1"+githubTokenKey, GitHubUserInfo{UserID: "user1", GitHubUsername: "user1", Token: &oauth2.Token{AccessToken: encryptedToken}})
+
+			mockAPI := &plugintest.API{}
+			for _, n := range []string{"LogDebug", "LogWarn", "LogError", "LogInfo"} {
+				for i := range 12 {
+					args := make([]interface{}, i+1)
+					args[0] = mock.Anything
+					for j := 1; j < len(args); j++ {
+						args[j] = mock.Anything
+					}
+					mockAPI.On(n, args...).Return(nil).Maybe()
+				}
+			}
+			var posts []*model.Post
+			postCalls := 0
+			mockAPI.On("CreatePost", mock.AnythingOfType("*model.Post")).Run(func(args mock.Arguments) {
+				postCalls++
+				post := args.Get(0).(*model.Post)
+				posts = append(posts, &model.Post{ChannelId: post.ChannelId, Message: post.Message, Props: post.Props, Type: post.Type})
+			}).Return(func(*model.Post) *model.Post { return &model.Post{} }, func(*model.Post) *model.AppError {
+				if tc.failFirstPost && postCalls == 1 {
+					return &model.AppError{Message: "boom"}
+				}
+				return nil
+			}).Maybe()
+			p.SetAPI(mockAPI)
+			p.client = pluginapi.NewClient(p.API, p.Driver)
+
+			require.NoError(t, p.StoreSubscriptions(&Subscriptions{Repositories: tc.subscriptions}))
+
+			p.postPullRequestEvent(tc.event)
+			if tc.failFirstPost {
+				assert.Len(t, posts, 2, "expected attempted post plus fallback post")
+			}
+			successPosts := make([]*model.Post, 0, len(posts))
+			for i, post := range posts {
+				if tc.failFirstPost && i == 0 {
+					continue
+				}
+				successPosts = append(successPosts, post)
+			}
+			require.Len(t, successPosts, tc.expectPosts)
+			if tc.assertQuery {
+				require.True(t, querySeen)
+				assert.Equal(t, "mockOrg", queryVars.Owner)
+				assert.Equal(t, "mockRepo", queryVars.Name)
+				assert.Equal(t, 42, queryVars.Number)
+			}
+			if tc.expectLinked && len(successPosts) > 0 {
+				assert.Contains(t, successPosts[len(successPosts)-1].Message, "Linked issue: [#12 Fix bug](https://github.com/mockOrg/mockRepo/issues/12) (`bug`)")
+			}
+			if !tc.expectLinked && tc.name == "merged PR label match posts once without linked issue lookup" && len(successPosts) > 0 {
+				assert.NotContains(t, successPosts[0].Message, "Linked issue:")
+				assert.False(t, querySeen)
+			}
+			if tc.expectChannel != "" && len(successPosts) > 0 {
+				assert.Equal(t, tc.expectChannel, successPosts[len(successPosts)-1].ChannelId)
+			}
+			if tc.failFirstPost {
+				require.Len(t, posts, 2)
+				assert.Contains(t, posts[0].Message, "Linked issue: [#12 Fix bug]")
+				assert.Contains(t, posts[1].Message, "Linked issue: [#12 Fix bug]")
+			}
+			if tc.name == "linked-issue lookup failure does not block other subscriptions" && len(posts) > 0 {
+				assert.NotContains(t, posts[0].Message, "Linked issue:")
+			}
+		})
+	}
+}
+
+func getMockMergedPREvent(prLabels []string) *github.PullRequestEvent {
+	labels := make([]*github.Label, 0, len(prLabels))
+	for _, l := range prLabels {
+		labels = append(labels, &github.Label{Name: &l})
+	}
+	return &github.PullRequestEvent{
+		Action: new(actionClosed),
+		Repo: &github.Repository{
+			Name:     new("mockRepo"),
+			FullName: new("mockorg/mockrepo"),
+			Owner:    &github.User{Login: new("mockOrg")},
+			Private:  new(false),
+		},
+		PullRequest: &github.PullRequest{
+			Number:  new(42),
+			Title:   new("Test PR"),
+			HTMLURL: new("https://github.com/mockOrg/mockRepo/pull/42"),
+			State:   new("closed"),
+			Merged:  new(true),
+			User:    &github.User{Login: new("author")},
+			Labels:  labels,
+		},
+		Sender: &github.User{Login: new("sender")},
+	}
+}
 func TestIncludeOnlyOrgMembers(t *testing.T) {
 	tests := []struct {
 		name         string
