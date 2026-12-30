@@ -58,6 +58,7 @@ func TestSubscription_ExcludedUser(t *testing.T) {
 	assert.True(t, sub.ExcludedUser("dependabot[bot]"))
 	assert.True(t, sub.ExcludedUser("ci-bot"))
 	assert.True(t, sub.ExcludedUser("quoted-bot"))
+	assert.False(t, sub.ExcludedUser("codecov"))
 	assert.False(t, sub.ExcludedUser("octocat"))
 
 	assert.False(t, (&Subscription{}).ExcludedUser("dependabot"))

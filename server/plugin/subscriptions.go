@@ -217,15 +217,17 @@ func (s *Subscription) ExcludedUser(sender string) bool {
 	if sender == "" {
 		return false
 	}
-	normalizedSender := strings.TrimSuffix(strings.ToLower(sender), "[bot]")
 	for _, u := range s.Flags.ExcludeUsers {
 		u = strings.TrimSpace(strings.Trim(u, `"`))
 		u = strings.TrimSpace(strings.TrimPrefix(u, "@"))
 		if u == "" {
 			continue
 		}
-		normalizedUser := strings.TrimSuffix(strings.ToLower(u), "[bot]")
-		if normalizedUser == normalizedSender {
+		if strings.EqualFold(u, sender) {
+			return true
+		}
+		// Allow plain configured usernames to match GitHub App bot sender logins.
+		if !strings.HasSuffix(strings.ToLower(u), "[bot]") && strings.EqualFold(u+"[bot]", sender) {
 			return true
 		}
 	}
