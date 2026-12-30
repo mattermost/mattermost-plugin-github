@@ -62,6 +62,7 @@ func (s *SubscriptionFlags) AddFlag(flag string, value string) error {
 		users := strings.Split(value, ",")
 		s.ExcludeUsers = make([]string, 0, len(users))
 		for _, u := range users {
+			u = strings.TrimSpace(strings.Trim(u, `"`))
 			u = strings.TrimSpace(strings.TrimPrefix(u, "@"))
 			if u != "" {
 				s.ExcludeUsers = append(s.ExcludeUsers, u)
@@ -216,8 +217,15 @@ func (s *Subscription) ExcludedUser(sender string) bool {
 	if sender == "" {
 		return false
 	}
+	normalizedSender := strings.TrimSuffix(strings.ToLower(sender), "[bot]")
 	for _, u := range s.Flags.ExcludeUsers {
-		if strings.EqualFold(u, sender) || strings.EqualFold(u+"[bot]", sender) {
+		u = strings.TrimSpace(strings.Trim(u, `"`))
+		u = strings.TrimSpace(strings.TrimPrefix(u, "@"))
+		if u == "" {
+			continue
+		}
+		normalizedUser := strings.TrimSuffix(strings.ToLower(u), "[bot]")
+		if normalizedUser == normalizedSender {
 			return true
 		}
 	}
