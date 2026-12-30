@@ -39,6 +39,20 @@ const notificationReasons = {
 function GithubItems(props: GithubItemsProps) {
     const style = getStyle(props.theme);
     const showReviewSLA = Boolean(props.showReviewSLA && props.reviewTargetDays && props.reviewTargetDays > 0);
+    const [dismissingId, setDismissingId] = React.useState<string | null>(null);
+
+    const handleDismiss = async (id?: string | number) => {
+        if (!props.onDismiss || id === undefined || id === null || dismissingId !== null) {
+            return;
+        }
+        const idStr = String(id);
+        setDismissingId(idStr);
+        try {
+            await props.onDismiss(idStr);
+        } finally {
+            setDismissingId(null);
+        }
+    };
 
     return props.items.length > 0 ? props.items.map((item) => {
         let repoName = '';
@@ -268,15 +282,39 @@ function GithubItems(props: GithubItemsProps) {
             );
         }
 
+        const canDismiss = Boolean(props.canDismiss && props.onDismiss && item.id !== undefined && item.id !== null);
+        const isDismissing = canDismiss && dismissingId === String(item.id);
         return (
             <div
                 key={item.id}
                 style={style.container}
             >
-                <div>
-                    <strong>
+                <div style={style.titleRow}>
+                    <strong style={style.titleContent}>
                         {title}{hasConflict}{status}
                     </strong>
+                    {canDismiss && (
+                        <OverlayTrigger
+                            key={'githubRHSNotificationDismiss' + item.id}
+                            placement='top'
+                            overlay={(
+                                <Tooltip id={'githubRHSNotificationDismissTooltip' + item.id}>
+                                    {'Mark as read'}
+                                </Tooltip>
+                            )}
+                        >
+                            <button
+                                type='button'
+                                aria-label='Mark notification as read'
+                                className='btn btn-link'
+                                style={style.dismissButton}
+                                disabled={isDismissing}
+                                onClick={() => handleDismiss(item.id)}
+                            >
+                                <i className={'fa ' + (isDismissing ? 'fa-spinner fa-spin' : 'fa-check')}/>
+                            </button>
+                        </OverlayTrigger>
+                    )}
                 </div>
                 <div>
                     {number} <span className='light'>{'(' + repoName + ')'}</span>
@@ -324,6 +362,22 @@ const getStyle = makeStyleFromTheme((theme) => {
         container: {
             padding: '15px',
             borderTop: `1px solid ${changeOpacity(theme.centerChannelColor, 0.2)}`,
+        },
+        titleRow: {
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '8px',
+        },
+        titleContent: {
+            minWidth: 0,
+        },
+        dismissButton: {
+            color: changeOpacity(theme.centerChannelColor, 0.65),
+            padding: '0 0 0 8px',
+            lineHeight: 1,
+            fontSize: '14px',
+            textDecoration: 'none',
         },
         itemTitle: {
             color: theme.centerChannelColor,

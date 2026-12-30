@@ -182,6 +182,7 @@ func (p *Plugin) initializeAPI() {
 	apiRouter.HandleFunc("/issue", p.checkAuth(p.attachUserContext(p.getIssueByNumber), ResponseTypePlain)).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/pr", p.checkAuth(p.attachUserContext(p.getPrByNumber), ResponseTypePlain)).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/lhs-content", p.checkAuth(p.attachUserContext(p.getSidebarContent), ResponseTypePlain)).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/notifications/mark-read", p.checkAuth(p.attachUserContext(p.markNotificationRead), ResponseTypePlain)).Methods(http.MethodPost)
 
 	apiRouter.HandleFunc("/config", checkPluginRequest(p.getConfig)).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/token", checkPluginRequest(p.getToken)).Methods(http.MethodGet)
@@ -1158,6 +1159,42 @@ func (p *Plugin) getSidebarContent(c *UserContext, w http.ResponseWriter, r *htt
 	}
 
 	p.writeJSON(w, sidebarContent)
+}
+
+func (p *Plugin) markNotificationRead(c *UserContext, w http.ResponseWriter, r *http.Request) {
+	type MarkNotificationReadRequest struct {
+		ID string `json:"id"`
+	}
+
+	req := &MarkNotificationReadRequest{}
+	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
+		c.Log.WithError(err).Warnf("Error decoding mark notification read request")
+		p.writeAPIError(w, &APIErrorResponse{Message: "invalid request body", StatusCode: http.StatusBadRequest})
+		return
+	}
+	if req.ID == "" {
+		p.writeAPIError(w, &APIErrorResponse{Message: "missing notification id", StatusCode: http.StatusBadRequest})
+		return
+	}
+
+	githubClient := p.githubConnectUser(c.Ctx, c.GHInfo)
+	resp, err := githubClient.Activity.MarkThreadRead(c.Ctx, req.ID)
+	if err != nil {
+		if isGitHubAuthFailure(err) {
+			p.handleAuthFailure(c.GHInfo, err)
+		}
+		c.Log.WithError(err).Warnf("Failed to mark GitHub notification thread as read", "notification_id", req.ID)
+		p.writeAPIError(w, &APIErrorResponse{Message: "failed to mark notification as read", StatusCode: http.StatusInternalServerError})
+		return
+	}
+	if resp != nil && resp.StatusCode != http.StatusResetContent && resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+		p.writeAPIError(w, &APIErrorResponse{Message: "failed to mark notification as read", StatusCode: resp.StatusCode})
+		return
+	}
+
+	p.writeJSON(w, struct {
+		Status string `json:"status"`
+	}{Status: "OK"})
 }
 
 func (p *Plugin) postToDo(c *UserContext, w http.ResponseWriter, r *http.Request) {

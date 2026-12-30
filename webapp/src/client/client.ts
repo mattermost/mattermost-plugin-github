@@ -29,6 +29,10 @@ export default class Client {
         return this.doGet<SidebarContentData>(`${this.url}/lhs-content`);
     };
 
+    markNotificationRead = async (id: string) => {
+        return this.doPost<{status: string}>(`${this.url}/notifications/mark-read`, {id});
+    };
+
     getOrganizations = async (): Promise<Organization[] | ApiError> => {
         return this.doGet<Organization[]>(`${this.url}/organizations?includeLoggedInUser=true`);
     };

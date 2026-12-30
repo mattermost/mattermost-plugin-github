@@ -65,6 +65,9 @@ export type GithubItemsProps = {
 
     /** calendar (default) or business — how reviewTargetDays advances the due date. */
     reviewTargetDayType?: 'calendar' | 'business';
+
+    canDismiss?: boolean;
+    onDismiss?: (id: string) => void | Promise<void | {error?: unknown}>;
 }
 
 export type UserSettingsData = {
@@ -120,6 +123,7 @@ export type ReposData = {
 }
 
 export type UnreadsData = {
+    id?: string | number;
     html_url: string;
 }
 

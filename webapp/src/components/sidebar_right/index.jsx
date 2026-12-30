@@ -4,7 +4,7 @@
 import {connect} from 'react-redux';
 import {bindActionCreators} from 'redux';
 
-import {getReviewsDetails, getYourPrsDetails, getSidebarContent} from '../../actions';
+import {getReviewsDetails, getYourPrsDetails, getSidebarContent, markNotificationRead} from '../../actions';
 
 import {getSidebarData} from 'src/selectors';
 
@@ -32,6 +32,7 @@ function mapDispatchToProps(dispatch) {
             getYourPrsDetails,
             getReviewsDetails,
             getSidebarContent,
+            markNotificationRead,
         }, dispatch),
     };
 }

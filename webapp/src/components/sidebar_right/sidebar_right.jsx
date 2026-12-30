@@ -104,6 +104,7 @@ export default class SidebarRight extends React.PureComponent {
             getYourPrsDetails: PropTypes.func.isRequired,
             getReviewsDetails: PropTypes.func.isRequired,
             getSidebarContent: PropTypes.func.isRequired,
+            markNotificationRead: PropTypes.func,
         }).isRequired,
     };
 
@@ -240,6 +241,8 @@ export default class SidebarRight extends React.PureComponent {
                             showReviewSLA={rhsState === RHSStates.REVIEWS}
                             reviewTargetDays={this.props.reviewTargetDays || 0}
                             reviewTargetDayType={this.props.reviewTargetDayType || 'calendar'}
+                            canDismiss={rhsState === RHSStates.UNREADS}
+                            onDismiss={this.props.actions.markNotificationRead}
                         />
                     </div>
                 </Scrollbars>

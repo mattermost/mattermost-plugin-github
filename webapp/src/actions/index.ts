@@ -167,6 +167,24 @@ export function getSidebarContent() {
     };
 }
 
+export function markNotificationRead(id: string) {
+    return async (dispatch: DispatchFunc) => {
+        try {
+            const data = await Client.markNotificationRead(id);
+
+            if (isAPIError(data)) {
+                await checkAndHandleNotConnected(data)(dispatch);
+                return {error: data};
+            }
+
+            await dispatch(getSidebarContent());
+            return {data};
+        } catch (e) {
+            return {error: e as ClientError};
+        }
+    };
+}
+
 export function getYourPrsDetails(prList: {url: string, number: number}[]) {
     return async (dispatch: DispatchFunc) => {
         try {
