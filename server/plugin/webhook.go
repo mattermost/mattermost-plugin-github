@@ -487,6 +487,10 @@ func (p *Plugin) postPullRequestEvent(event *github.PullRequestEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		label := sub.Label()
 
 		contained := false
@@ -694,6 +698,10 @@ func (p *Plugin) postIssueEvent(event *github.IssuesEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		renderedMessage, err := renderTemplate(issueTemplate, GetEventWithRenderConfig(event, sub))
 		if err != nil {
 			p.client.Log.Warn("Failed to render template", "error", err.Error())
@@ -760,8 +768,11 @@ func (p *Plugin) postPushEvent(event *github.PushEvent) {
 		if p.excludeConfigOrgMember(event.GetSender(), sub) {
 			continue
 		}
-
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -812,6 +823,10 @@ func (p *Plugin) postCreateEvent(event *github.CreateEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		post := p.makeBotPost(newCreateMessage, "custom_git_create")
 
 		post.ChannelId = sub.ChannelID
@@ -852,6 +867,10 @@ func (p *Plugin) postDeleteEvent(event *github.DeleteEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -897,6 +916,10 @@ func (p *Plugin) postIssueCommentEvent(event *github.IssueCommentEvent) {
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1001,6 +1024,10 @@ func (p *Plugin) postPullRequestReviewEvent(event *github.PullRequestReviewEvent
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		label := sub.Label()
 
 		contained := false
@@ -1056,6 +1083,10 @@ func (p *Plugin) postPullRequestReviewCommentEvent(event *github.PullRequestRevi
 		}
 
 		if p.shouldDenyEventDueToNotOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1659,6 +1690,10 @@ func (p *Plugin) postStarEvent(event *github.StarEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		post := p.makeBotPost(newStarMessage, "custom_git_star")
 
 		post.ChannelId = sub.ChannelID
@@ -1692,6 +1727,10 @@ func (p *Plugin) postWorkflowJobEvent(event *github.WorkflowJobEvent) {
 
 	for _, sub := range subs {
 		if !sub.Workflows() {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1748,6 +1787,10 @@ func (p *Plugin) postWorkflowRunEvent(event *github.WorkflowRunEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		post := &model.Post{
 			UserId:    p.BotUserID,
 			Type:      "custom_git_workflow_run",
@@ -1792,6 +1835,10 @@ func (p *Plugin) postReleaseEvent(event *github.ReleaseEvent) {
 			continue
 		}
 
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
+			continue
+		}
+
 		post := &model.Post{
 			UserId:    p.BotUserID,
 			Type:      "custom_git_release",
@@ -1825,6 +1872,10 @@ func (p *Plugin) postDiscussionEvent(event *github.DiscussionEvent) {
 		}
 
 		if p.excludeConfigOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 
@@ -1862,6 +1913,10 @@ func (p *Plugin) postDiscussionCommentEvent(event *github.DiscussionCommentEvent
 		}
 
 		if p.excludeConfigOrgMember(event.GetSender(), sub) {
+			continue
+		}
+
+		if sub.ExcludedUser(event.GetSender().GetLogin()) {
 			continue
 		}
 

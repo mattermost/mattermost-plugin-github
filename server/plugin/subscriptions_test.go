@@ -51,6 +51,19 @@ func wantedSubscriptions(repoNames []string, chanelID string) []*Subscription {
 	return subs
 }
 
+func TestSubscription_ExcludedUser(t *testing.T) {
+	sub := &Subscription{Flags: SubscriptionFlags{ExcludeUsers: []string{"codecov[bot]", "dependabot", "  @CI-Bot  ", "\"@quoted-bot\""}}}
+	assert.True(t, sub.ExcludedUser("codecov[bot]"))
+	assert.True(t, sub.ExcludedUser("Dependabot"))
+	assert.True(t, sub.ExcludedUser("dependabot[bot]"))
+	assert.True(t, sub.ExcludedUser("ci-bot"))
+	assert.True(t, sub.ExcludedUser("quoted-bot"))
+	assert.False(t, sub.ExcludedUser("codecov"))
+	assert.False(t, sub.ExcludedUser("octocat"))
+
+	assert.False(t, (&Subscription{}).ExcludedUser("dependabot"))
+}
+
 func TestPlugin_GetSubscriptionsByChannel(t *testing.T) {
 	type args struct {
 		channelID string
