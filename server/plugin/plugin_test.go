@@ -70,20 +70,15 @@ func TestReEncryptUserData_HappyPath(t *testing.T) {
 
 	mockKvStore.EXPECT().ListKeys(0, keysPerPage, gomock.Any()).Return([]string{"user1" + githubTokenKey}, nil)
 
-	mockKvStore.EXPECT().Get("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, out any) error {
-			return json.Unmarshal(userInfoBytes, out)
-		},
-	)
-
-	mockKvStore.EXPECT().Set("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, value any, opts ...pluginapi.KVSetOption) (bool, error) {
-			storedInfo, ok := value.(*GitHubUserInfo)
-			require.True(t, ok, "expected *GitHubUserInfo")
-			decrypted, decErr := decrypt([]byte(testNewKey), storedInfo.Token.AccessToken)
-			require.NoError(t, decErr)
+	mockKvStore.EXPECT().SetAtomicWithRetries("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
+		func(_ string, update func([]byte) (any, error)) error {
+			value, err := update(userInfoBytes)
+			require.NoError(t, err)
+			storedInfo := value.(*GitHubUserInfo)
+			decrypted, err := decrypt([]byte(testNewKey), storedInfo.Token.AccessToken)
+			require.NoError(t, err)
 			require.Equal(t, MockAccessToken, decrypted)
-			return true, nil
+			return nil
 		},
 	)
 
@@ -110,9 +105,10 @@ func TestReEncryptUserData_DecryptFailure(t *testing.T) {
 
 	mockKvStore.EXPECT().ListKeys(0, keysPerPage, gomock.Any()).Return([]string{"user1" + githubTokenKey}, nil)
 
-	mockKvStore.EXPECT().Get("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, out any) error {
-			return json.Unmarshal(userInfoBytes, out)
+	mockKvStore.EXPECT().SetAtomicWithRetries("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
+		func(_ string, update func([]byte) (any, error)) error {
+			_, err := update(userInfoBytes)
+			return err
 		},
 	)
 
@@ -155,14 +151,13 @@ func TestReEncryptUserData_StoreFailure(t *testing.T) {
 
 	mockKvStore.EXPECT().ListKeys(0, keysPerPage, gomock.Any()).Return([]string{"user1" + githubTokenKey}, nil)
 
-	mockKvStore.EXPECT().Get("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, out any) error {
-			return json.Unmarshal(userInfoBytes, out)
+	mockKvStore.EXPECT().SetAtomicWithRetries("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
+		func(_ string, update func([]byte) (any, error)) error {
+			_, err := update(userInfoBytes)
+			require.NoError(t, err)
+			return errors.New("KV store write error")
 		},
 	)
-
-	// storeGitHubUserInfo fails
-	mockKvStore.EXPECT().Set("user1"+githubTokenKey, gomock.Any()).Return(false, errors.New("KV store write error"))
 
 	// forceDisconnectUser expectations
 	mockKvStore.EXPECT().Delete("user1" + githubTokenKey).Return(nil)
@@ -235,15 +230,14 @@ func TestReEncryptUserData_MultipleUsers(t *testing.T) {
 	mockKvStore.EXPECT().ListKeys(0, keysPerPage, gomock.Any()).Return(
 		[]string{"user1" + githubTokenKey, "user2" + githubTokenKey}, nil)
 
-	mockKvStore.EXPECT().Get("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, out any) error { return json.Unmarshal(u1bytes, out) },
-	)
-	mockKvStore.EXPECT().Get("user2"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, out any) error { return json.Unmarshal(u2bytes, out) },
-	)
-
-	mockKvStore.EXPECT().Set("user1"+githubTokenKey, gomock.Any()).Return(true, nil)
-	mockKvStore.EXPECT().Set("user2"+githubTokenKey, gomock.Any()).Return(true, nil)
+	for key, data := range map[string][]byte{"user1" + githubTokenKey: u1bytes, "user2" + githubTokenKey: u2bytes} {
+		mockKvStore.EXPECT().SetAtomicWithRetries(key, gomock.Any()).DoAndReturn(
+			func(_ string, update func([]byte) (any, error)) error {
+				_, err := update(data)
+				return err
+			},
+		)
+	}
 
 	api.On("LogInfo", "Encryption key changed, re-encrypting user tokens",
 		"user_count", "2").Times(1)
@@ -271,9 +265,12 @@ func TestReEncryptUserData_AlreadyMigratedToken(t *testing.T) {
 
 	mockKvStore.EXPECT().ListKeys(0, keysPerPage, gomock.Any()).Return([]string{"user1" + githubTokenKey}, nil)
 
-	mockKvStore.EXPECT().Get("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
-		func(key string, out any) error {
-			return json.Unmarshal(userInfoBytes, out)
+	mockKvStore.EXPECT().SetAtomicWithRetries("user1"+githubTokenKey, gomock.Any()).DoAndReturn(
+		func(_ string, update func([]byte) (any, error)) error {
+			value, err := update(userInfoBytes)
+			require.NoError(t, err)
+			require.Equal(t, userInfoBytes, value)
+			return nil
 		},
 	)
 
@@ -502,12 +499,10 @@ func TestExtractSSOAuthorizeURL(t *testing.T) {
 
 func connectedGitHubUserInfo(t *testing.T) *GitHubUserInfo {
 	t.Helper()
-	encryptedToken, err := encrypt([]byte(testNewKey), MockAccessToken)
-	require.NoError(t, err)
 	return &GitHubUserInfo{
 		UserID:         "user1",
 		GitHubUsername: "ghuser1",
-		Token:          &oauth2.Token{AccessToken: encryptedToken},
+		Token:          &oauth2.Token{AccessToken: MockAccessToken},
 		Settings:       &UserSettings{},
 	}
 }
@@ -515,13 +510,17 @@ func connectedGitHubUserInfo(t *testing.T) *GitHubUserInfo {
 func expectRevokedTokenNotification(api *plugintest.API, mockKvStore *mocks.MockKvStore, userInfo *GitHubUserInfo) {
 	mockKvStore.EXPECT().Get(userInfo.UserID+githubTokenKey, gomock.Any()).DoAndReturn(
 		func(_ string, out any) error {
-			userInfoBytes, err := json.Marshal(userInfo)
+			stored, err := encryptGitHubUserInfo(userInfo, testNewKey)
+			if err != nil {
+				return err
+			}
+			userInfoBytes, err := json.Marshal(stored)
 			if err != nil {
 				return err
 			}
 			return json.Unmarshal(userInfoBytes, out)
 		},
-	)
+	).Times(2)
 	mockKvStore.EXPECT().Delete(userInfo.UserID + githubTokenKey).Return(nil)
 	mockKvStore.EXPECT().Delete(userInfo.GitHubUsername + githubUsernameKey).Return(nil)
 	mockKvStore.EXPECT().Delete(userInfo.UserID + githubPrivateRepoKey).Return(nil)

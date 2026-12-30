@@ -5,11 +5,11 @@ package graphql
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 
 	"github.com/pkg/errors"
 	"github.com/shurcooL/githubv4"
-	"golang.org/x/oauth2"
 
 	"github.com/mattermost/mattermost/server/public/pluginapi"
 )
@@ -24,11 +24,11 @@ type Client struct {
 }
 
 // NewClient creates and returns Client. The third party package that queries GraphQL is initialized here.
-func NewClient(logger pluginapi.LogService, getOrganizations func() []string, token oauth2.Token, username, orgName, enterpriseBaseURL string) *Client {
+func NewClient(logger pluginapi.LogService, getOrganizations func() []string, httpClient *http.Client, username, orgName, enterpriseBaseURL string) *Client {
 	if enterpriseBaseURL == "" {
 		return &Client{
 			username:         username,
-			client:           githubv4.NewClient(oauth2.NewClient(context.Background(), oauth2.StaticTokenSource(&token))),
+			client:           githubv4.NewClient(httpClient),
 			logger:           logger,
 			org:              orgName,
 			getOrganizations: getOrganizations,
@@ -41,13 +41,13 @@ func NewClient(logger pluginapi.LogService, getOrganizations func() []string, to
 		return nil
 	}
 
-	return NewClientWithURL(logger, getOrganizations, token, username, orgName, baseURL)
+	return NewClientWithURL(logger, getOrganizations, httpClient, username, orgName, baseURL)
 }
 
 // NewClientWithURL creates a Client for the GraphQL endpoint at graphQLURL.
-func NewClientWithURL(logger pluginapi.LogService, getOrganizations func() []string, token oauth2.Token, username, orgName, graphQLURL string) *Client {
+func NewClientWithURL(logger pluginapi.LogService, getOrganizations func() []string, httpClient *http.Client, username, orgName, graphQLURL string) *Client {
 	return &Client{
-		client:           githubv4.NewEnterpriseClient(graphQLURL, oauth2.NewClient(context.Background(), oauth2.StaticTokenSource(&token))),
+		client:           githubv4.NewEnterpriseClient(graphQLURL, httpClient),
 		username:         username,
 		org:              orgName,
 		logger:           logger,
