@@ -61,18 +61,22 @@ test('preselects the channel default outside the organization repository list', 
         defaultRepo,
     };
 
-    rerender(<GithubRepoSelector
-        {...props}
-        yourReposByOrg={yourReposByOrg}
-             />);
+    rerender(
+        <GithubRepoSelector
+            {...props}
+            yourReposByOrg={yourReposByOrg}
+        />,
+    );
 
     expect(baseProps.onChange).toHaveBeenCalledWith({name: 'globex/issues', permissions: {push: false}});
 
-    rerender(<GithubRepoSelector
-        {...props}
-        yourReposByOrg={yourReposByOrg}
-        value='globex/issues'
-             />);
+    rerender(
+        <GithubRepoSelector
+            {...props}
+            yourReposByOrg={yourReposByOrg}
+            value='globex/issues'
+        />,
+    );
 
     expect(selectProps.repo.value).toEqual({value: 'globex/issues', label: 'issues'});
     expect(selectProps.repo.options).toEqual([
