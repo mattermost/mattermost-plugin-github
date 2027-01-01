@@ -36,17 +36,14 @@ export default class GithubRepoSelector extends PureComponent {
     }
 
     getReposArray = () => {
-        const {yourReposByOrg} = this.props;
+        const repos = this.props.yourReposByOrg?.repos ?? [];
+        const defaultRepo = this.props.yourReposByOrg?.defaultRepo;
 
-        if (yourReposByOrg?.repos?.length > 0) {
-            return yourReposByOrg.repos;
+        if (defaultRepo && !repos.some((repo) => repo.full_name === defaultRepo.full_name)) {
+            return [...repos, defaultRepo];
         }
 
-        if (yourReposByOrg?.defaultRepo) {
-            return [yourReposByOrg.defaultRepo];
-        }
-
-        return [];
+        return repos;
     };
 
     componentDidUpdate(prevProps) {
